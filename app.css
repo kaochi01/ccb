@@ -286,3 +286,5 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 .hb{display:flex;align-items:center;gap:6px}.brand .hb button{margin:-8px 0}.brand .hb{margin-right:-10px}.bell{position:relative}.brand .bell{color:#fff}.bell svg.i{width:28px;height:28px}
 .bell .num{position:absolute;top:1px;right:-1px;background:var(--bad);color:#fff;font-size:15px;line-height:21px;min-width:21px;border-radius:11px;padding:0 5px;box-shadow:0 0 0 2px #fff}
 .todo+.todo{border-top:1px solid rgba(255,255,255,.45)}.unr{background:#FFF6DC;margin:0 -20px;padding-left:20px;padding-right:20px}.cx .memo{margin:4px 0}
+
+.quit{margin-top:36px;color:var(--sub);font-weight:400}.soft{font-size:21px;line-height:1.8}

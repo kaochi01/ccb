@@ -33,7 +33,7 @@ const titled = p => (p.title && p.title !== place(p) ? p.title : ''); // 以前�
 const GST = { pending: '承認待ち', confirmed: '参加確定', waiting: 'キャンセル待ち', offered: '返事待ち' };
 const hm = s => (s.slice(0, 10) === today() ? '今日 ' : mdw(s.slice(0, 10)) + ' ') + s.slice(11, 16);
 const RULE = r => `しばらくは、<b>当日に空きがあるとき</b>にご参加いただけます。<br>${md(r.until)}に自動で元に戻ります。`;
-const MSTAT = { active: '利用中', pending: '申請中', suspended: '利用停止中', rejected: '承認なし' };
+const MSTAT = { active: '利用中', pending: '申請中', suspended: '利用停止中', rejected: '承認なし', left: '退会' };
 
 const S = { me: null, tab: 'list', now: '', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, rule: {}, later: new Set(), extra: {}, st: { mode: 'today', ym: '', filter: 'all' } };
 const today = () => S.now.slice(0, 10);
@@ -217,6 +217,7 @@ function viewHelp() {
     ${q('当日のキャンセル', ['練習の日の0時からは「当日キャンセル」になります。', S.sameDayLimit > 0 ? `連絡なしの欠席と合わせて${per}で${S.sameDayLimit}回になると、しばらくは当日に空きがあるときだけ参加できます。期間が過ぎると、自動で元に戻ります。` : '', '急病など、ご事情があるときは管理者に伝えてください。'])}
     ${S.guestMax ? q('友だちを連れてくる(ゲスト)', ['練習を開き、参加者の下の<b>「ゲストを申請する」</b>を押します。', '管理者が承認すると、参加になります。満員のときはキャンセル待ちに入ります。', `1回の練習につき、1人${S.guestMax}名までです。`]) : ''}
     ${q('メールで知らせを受け取る', ['「マイページ」でメールアドレスを登録します。', 'キャンセルが出て順番が来たときや、参加予定の練習が中止になったときに届きます。', '確認のメールが届かないときは、迷惑メールの中を見てください。'])}
+    ${q('退会する', ['しばらく来られないだけなら、そのままで大丈夫です。', 'やめるときは、「マイページ」のいちばん下の「退会する」を押します。', 'LINEグループは、ご自分で退出してください。'])}
     ${q('色の見分け方', ['時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', 'カレンダーの学校名が<b>黄色い枠</b>で囲まれていたら満員です。申し込むとキャンセル待ちになります。', '<i class="tc ev"></i> の「大会」は、大会の日です。参加費がいつもと違うことがあります。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
     ${S.me.staff ? `<h2 class="h">運営スタッフの使い方</h2>
     ${q('今日の受付をする', [S.me.admin ? '「管理」→「練習」→<b>「今日の受付」</b>を押します。' : '下の<b>「運営」</b>を押します。練習の日だけ、参加者が出ます。', '来た人の「来た」と、「現金」か「チケット」を押します。もう一度押すと取り消せます。', '自動で保存します。使わなくてもかまいません。', '急に来たメンバーは、空きがあれば下から追加できます。'])}
@@ -240,7 +241,7 @@ function viewMe() {
     <section class="sec"><h2>これからの参加予定</h2>${more(coming, line, '参加予定の練習はありません。')}</section>
     <section class="sec"><h2>メールでのお知らせ</h2><form data-f="email"><p class="sub">キャンセル待ちの順番が来たとき(キャンセルが出たとき)や、参加予定の練習が中止になったときに届きます。アドレスは管理者だけに見えます。</p>
       <label class="f"><span>メールアドレス</span><input id="em-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100" value="${esc(d.email)}" placeholder="登録していません"></label><p class="err" role="alert"></p><div class="stack"><button class="btn line">${d.email ? '変更を保存' : '登録する'}</button></div></form></section>
-    <section class="sec"><details class="rec"><summary>参加した練習(${past.length}回)</summary>${more(past, line, 'まだありません。')}</details><details class="rec"><summary>キャンセルした練習</summary>${more(d.records, line, 'ありません。')}</details></section>`;
+    <section class="sec"><details class="rec"><summary>参加した練習(${past.length}回)</summary>${more(past, line, 'まだありません。')}</details><details class="rec"><summary>キャンセルした練習</summary>${more(d.records, line, 'ありません。')}</details><button class="lt quit" data-a="leave">退会する</button></section>`;
 }
 
 function viewAdmin() {
@@ -260,7 +261,7 @@ function aPractices(d) {
 }
 function aMembers(d) {
   const g = (st, title, none) => { const l = d.members.filter(m => m.status === st); if (!l.length && !none) return ''; return `<h2 style="font-size:18px;margin-top:${st === 'pending' ? 0 : 28}px">${title} <span class="num">${l.length}</span>人</h2>${l.length ? l.map(m => `<button class="plan" style="grid-template-columns:42px 1fr auto" data-a="mDetail" data-id="${m.id}">${avatar(m, 1)}<span><b>${esc(m.name)}${m.admin ? ' <span class="tag">管理者</span>' : m.staff ? ' <span class="tag">運営スタッフ</span>' : ''}</b><span class="sub">${st === 'pending' ? `${dt(m.appliedAt)} 申請` : m.rule.limited ? `当日参加のみ(${md(m.rule.until)}まで)` : `参加 ${m.joined}回`}</span></span>${icon('right')}</button>`).join('') : `<p class="sub" style="padding:8px 0">${none}</p>`}`; };
-  return g('pending', '承認待ち', '新しい申請はありません。') + g('active', '利用中', '') + g('suspended', '利用停止中', '') + g('rejected', '承認しなかった申請', '');
+  return g('pending', '承認待ち', '新しい申請はありません。') + g('active', '利用中', '') + g('suspended', '利用停止中', '') + g('rejected', '承認しなかった申請', '') + g('left', '退会した人', '');
 }
 function aVenues(d) {
   return `<div class="bar2"><h2>登録済みの会場</h2><button class="btn s" data-a="editVenue">${icon('plus')}会場を追加</button></div>${d.venues.length ? `<p class="sub">よく使う学校を上にすると、練習を作るときも上に出ます。</p>` + d.venues.map((v, i) => `<div class="vr"><button class="plan" style="grid-template-columns:1fr" data-a="editVenue" data-id="${v.id}"><span><b class="pl">${esc(place(v))}</b><span class="sub">定員 ${v.capacity}人${v.address && v.address !== v.school ? '<br>' + esc(v.address) : ''}</span></span></button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="up" aria-label="${esc(place(v))}を上へ" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="down" aria-label="${esc(place(v))}を下へ" ${i < d.venues.length - 1 ? '' : 'disabled'}>${icon('down')}</button></div>`).join('') : empty('pin', '会場を登録すると、練習を作るときに選ぶだけで済みます。')}`;
@@ -350,11 +351,13 @@ function drawBulk() {
 }
 
 function viewGate() {
+  if (S.bye) return `<div class="gate"><header class="hero">${COURT}<div class="brand"><span>${esc(S.me.circle)} 練習募集</span></div><h1>退会の手続きが終わりました</h1><p>一緒に練習できて楽しかったです。ありがとうございました。</p></header><div class="body"><p class="note">LINEグループは、お手数ですがご自分で退出してください。</p></div></div>`;
   const s = S.me.status, T = {
+    left: ['また参加しますか?', 'もう一度申請すると、管理者が確認します。'],
     new: ['参加申請', '管理者が確認したあと、練習に申し込めるようになります。'], pending: ['承認をお待ちください', `${esc(S.me.name)} さんの申請を受け付けました。管理者が確認しています。`],
     suspended: ['現在、利用が停止されています', '再開については管理者に連絡してください。'], rejected: ['参加申請は承認されませんでした', '心当たりがない場合は管理者に連絡してください。'] }[s];
-  return `<div class="gate"><header class="hero">${COURT}<div class="brand"><span>${esc(S.me.circle)} 練習募集</span></div><h1>${T[0]}</h1><p>${T[1]}</p></header><div class="body">${s === 'new' ? `<form data-f="apply"><p class="sub">LINE「${esc(S.me.lineName)}」でログインしています</p>
-    <label class="f"><span>お名前<small>名前とLINEのアイコンが、参加者の一覧に出ます。ニックネームでも可</small></span><input id="ap-name" name="name" required maxlength="30" autocomplete="name"></label><label class="f"><span>メールアドレス<small>任意。キャンセル待ちの順番が来たときなどに届きます</small></span><input id="ap-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100"></label><label class="f"><span>ひとこと<small>任意</small></span><textarea id="ap-msg" name="message" maxlength="200" placeholder="紹介者のお名前、経験年数など"></textarea></label><p class="err" role="alert"></p><div class="stack"><button class="btn">参加を申請する</button></div></form>`
+  return `<div class="gate"><header class="hero">${COURT}<div class="brand"><span>${esc(S.me.circle)} 練習募集</span></div><h1>${T[0]}</h1><p>${T[1]}</p></header><div class="body">${s === 'new' || s === 'left' ? `<form data-f="apply"><p class="sub">LINE「${esc(S.me.lineName)}」でログインしています</p>
+    <label class="f"><span>お名前<small>名前とLINEのアイコンが、参加者の一覧に出ます。ニックネームでも可</small></span><input id="ap-name" name="name" value="${esc(S.me.name)}" required maxlength="30" autocomplete="name"></label><label class="f"><span>メールアドレス<small>任意。キャンセル待ちの順番が来たときなどに届きます</small></span><input id="ap-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100"></label><label class="f"><span>ひとこと<small>任意</small></span><textarea id="ap-msg" name="message" maxlength="200" placeholder="紹介者のお名前、経験年数など"></textarea></label><p class="err" role="alert"></p><div class="stack"><button class="btn">参加を申請する</button></div></form>`
     : `${S.me.reason ? `<p class="note bad">理由: ${esc(S.me.reason)}</p>` : ''}<div class="stack"><button class="btn line" data-a="recheck">最新の状態を確認する</button></div>`}</div></div>`;
 }
 
@@ -428,13 +431,13 @@ function sheetVenue(id) {
 }
 function sheetMember(id) {
   const m = S.admin.members.find(x => x.id === id), b = (op, l, c) => `<button class="btn ${c}" data-a="askMember" data-id="${id}" data-op="${op}">${l}</button>`;
-  openSheet(m.name, `<div class="me" style="padding:0 0 16px">${avatar(m)}<div><div class="tags">${tag(m.status === 'active' ? 'confirmed' : m.status === 'suspended' ? 'cancelled' : 'waiting', MSTAT[m.status])}${m.admin ? tag('', '管理者') : m.staff ? tag('', '運営スタッフ') : ''}</div><span class="sub">LINE: ${esc(m.lineName)}${m.email ? `<br>${esc(m.email)}` : ''}<br>${dt(m.appliedAt)} 申請</span></div></div>
+  openSheet(m.name, `<div class="me" style="padding:0 0 16px">${avatar(m)}<div><div class="tags">${tag(m.status === 'active' ? 'confirmed' : m.status === 'suspended' ? 'cancelled' : m.status === 'left' ? 'off' : 'waiting', MSTAT[m.status])}${m.admin ? tag('', '管理者') : m.staff ? tag('', '運営スタッフ') : ''}</div><span class="sub">LINE: ${esc(m.lineName)}${m.email ? `<br>${esc(m.email)}` : ''}<br>${dt(m.appliedAt)} 申請</span></div></div>
     ${m.message ? `<p class="note">${esc(m.message)}</p>` : ''}${m.reason ? `<p class="note bad">理由: ${esc(m.reason)}</p>` : ''}
-    ${m.rule.limited ? `<p class="note warn"><b>当日参加のみ</b>(${m.rule.manual ? '管理者が設定' : `当日キャンセル${m.rule.recent}回`})<br>${md(m.rule.until)}に自動で戻ります。</p>` : ''}
-    ${m.status === 'pending' ? '' : `<div id="mrec">${loading}</div>`}
+    ${m.returning ? '<p class="note">以前に利用していた人です。前の記録を引き継いでいます。</p>' : ''}${m.rule.limited ? `<p class="note warn"><b>当日参加のみ</b>(${m.rule.manual ? '管理者が設定' : `当日キャンセル${m.rule.recent}回`})<br>${md(m.rule.until)}に自動で戻ります。</p>` : ''}
+    ${m.status === 'pending' && !m.returning ? '' : `<div id="mrec">${loading}</div>`}
     <div class="stack">${{ pending: b('approve', '承認する', '') + b('reject', '承認しない', 'lbad'), rejected: b('approve', '承認する', ''), suspended: b('restore', '利用停止を解除', ''),
-      active: `<button class="btn line" data-a="askLimit" data-id="${id}">${m.rule.limited ? '当日参加のみを解除' : '当日参加のみにする'}</button>${m.admin ? '' : `<button class="btn line" data-a="askStaff" data-id="${id}">${m.staff ? '運営スタッフから外す' : '運営スタッフにする'}</button>`}<button class="btn line" data-a="askAdmin" data-id="${id}">${m.admin ? '管理者から外す' : '管理者にする'}</button>${m.admin ? '' : b('suspend', '利用を停止', 'lbad')}` }[m.status]}</div>`);
-  if (m.status !== 'pending') call('admin.detail', { memberId: id }).then(drawRec, e => { if ($('#mrec')) $('#mrec').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; });
+      active: `<button class="btn line" data-a="askLimit" data-id="${id}">${m.rule.limited ? '当日参加のみを解除' : '当日参加のみにする'}</button>${m.admin ? '' : `<button class="btn line" data-a="askStaff" data-id="${id}">${m.staff ? '運営スタッフから外す' : '運営スタッフにする'}</button>`}<button class="btn line" data-a="askAdmin" data-id="${id}">${m.admin ? '管理者から外す' : '管理者にする'}</button>${m.admin ? '' : b('suspend', '利用を停止', 'lbad') + `<button class="btn lbad" data-a="askLeave" data-id="${id}">退会にする</button>`}`, left: '' }[m.status]}</div>`);
+  if (m.status !== 'pending' || m.returning) call('admin.detail', { memberId: id }).then(drawRec, e => { if ($('#mrec')) $('#mrec').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; });
 }
 /** 直近の回数を上に、その下に月ごとの一覧 */
 function drawRec(d) {
@@ -578,6 +581,19 @@ const A = {
     clearTimeout(markTimer); markTimer = setTimeout(flushMarks, 900);
   },
   walkIn(b) { const m = val('wk-' + b.dataset.id); if (!m) return toast('追加する人を選んでください'); busy(b, async () => { await flushMarks(); S.st.today = await call('staff.add', { id: b.dataset.id, memberId: m }); drawStaff(); toast('参加者に追加しました'); load('list', true); }); },
+  leave() {
+    if (S.me.admin) return openSheet('退会について', '<p>管理者は、そのままでは退会できません。先に、別の管理者に「管理者から外す」をしてもらってください。</p><div class="stack"><button class="btn line" data-a="close">閉じる</button></div>');
+    const l = (S.page ? S.page.joined : []).filter(e => !['finished', 'cancelled', 'ongoing'].includes(e.phase)), sd = l.some(e => e.date === today());
+    openSheet('退会しますか?', `<p class="soft">お休みが続いても、気にしなくて大丈夫です。<br>また打ちたくなったら、いつでも来てくださいね。</p><div class="stack"><button class="btn xl" data-a="close">このままにする</button></div>${l.length ? `<p class="note">退会すると、これからの参加予定 ${l.length}件は取り消されます。${sd ? '今日の分は、当日キャンセルになります。' : ''}</p>` : ''}<p class="err" role="alert"></p><div class="stack"><button class="btn line" data-a="leaveGo">退会する</button></div>`);
+  },
+  leaveGo(b) { busy(b, async () => { const me = await call('leave'); S.me = me; S.bye = true; closeSheet(); render(); scrollTo(0, 0); }); },
+  askLeave(b) {
+    const m = S.admin.members.find(x => x.id === b.dataset.id);
+    ask('退会にしますか?', `<p class="note"><b>${esc(m.name)}</b><br>これからの参加予定とキャンセル待ちを取り消し、メールアドレスを消します。参加の記録は残ります。</p>`, '退会にする', 'bad', async () => {
+      await call('admin.leave', { memberId: m.id }); await refreshAdmin();
+      openSheet('退会にしました', `<p><b>${esc(m.name)}</b>さんを、LINEグループからも外してください。</p><div class="stack"><button class="btn" data-a="close">わかりました</button></div>`);
+    });
+  },
   askStaff(b) {
     const m = S.admin.members.find(x => x.id === b.dataset.id);
     ask(m.staff ? '運営スタッフから外しますか?' : '運営スタッフにしますか?', `<p class="note"><b>${esc(m.name)}</b><br>${m.staff ? '受付とキャンセル一覧を使えなくなります。' : '今日の受付、支払いの記録、キャンセル一覧(理由と当日キャンセルの回数を含む)を使えるようになります。'}</p>`, m.staff ? '外す' : '運営スタッフにする', m.staff ? 'bad' : '', async () => { await call('admin.setStaff', { memberId: m.id, on: !m.staff }); await refreshAdmin(); closeSheet(); toast('変更しました'); });
@@ -637,7 +653,7 @@ const val = id => (document.getElementById(id) || {}).value || '';
 async function partsOp(action, data, msg) { const id = S.pid; await call(action, { id, ...data }); await refreshAdmin(); await sheetAdmin(id); toast(msg); }
 
 const F = {
-  async apply(d) { S.me = await call('apply', d); render(); scrollTo(0, 0); },
+  async apply(d) { S.bye = false; S.me = await call('apply', d); render(); scrollTo(0, 0); },
   async practice(d, form) {
     const id = form.dataset.id, o = find(id), r = await call('admin.savePractice', { ...d, id, event: form.elements.event.checked }); await refreshAdmin();
     if ((o.date !== r.date || o.start !== r.start || o.end !== r.end || place(o) !== place(r)) && r.count + r.waiting) openSheet('変更を保存しました', `<p>申し込んでいる人に、変更を知らせてください。</p><div class="stack">${share('LINEで変更を知らせる', `${head(r)}\n日時または会場が変わりました。\n変更前: ${mdw(o.date)} ${o.start}〜${o.end} ${place(o)}`, '')}<button class="btn line" data-a="close">閉じる</button></div>`);
@@ -685,7 +701,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { hid
 
 async function start() {
   app.innerHTML = loading; closeSheet();
-  Object.assign(S, { me: null, tab: 'list', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, inbox: null, bulk: null, rule: {}, later: new Set(), extra: {}, st: { mode: 'today', ym: '', filter: 'all' } }); marks = new Map();
+  Object.assign(S, { me: null, tab: 'list', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, inbox: null, bulk: null, rule: {}, later: new Set(), extra: {}, bye: false, st: { mode: 'today', ym: '', filter: 'all' } }); marks = new Map();
   try { const r = await CCB_API.start(); S.me = r.data; setNow(r.now); render(); if (S.me.status === 'active') load('list'); }
   catch (e) { app.innerHTML = `<div class="gate"><div class="body"><p class="note bad">${esc(e.message)}</p><div class="stack"><button class="btn" data-a="retry">もう一度試す</button></div></div></div>`; }
 }
