@@ -359,3 +359,15 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 .tag.late_{background:#FCEBF2;color:#A3225A}.lr{display:flex;border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 0 0 4px var(--late);margin:0 3px}
 .legend{flex-wrap:nowrap;gap:4px;padding:12px 2px 0;font-size:14px;white-space:nowrap}.legend>span{gap:4px}.lk{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
 .cl{display:grid;grid-template-columns:42px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.cl .tag{margin-left:8px}.cl p{overflow-wrap:anywhere}
+
+/* 1.8: カレンダーを低く。自分に関係のある日だけ背景に色 */
+.cal .day{min-height:58px;padding:5px 1px 6px;gap:3px}
+.day.c-confirmed,.sw.c-confirmed{background:#BFE5CF}.day.c-waiting,.day.c-offered,.sw.c-waiting{background:#FFE59A}.day.c-confirmed,.day.c-waiting,.day.c-offered{border-radius:8px}
+.day.past.c-confirmed,.day.past.c-waiting,.day.past.c-offered{color:#5C6E64}.day.c-cancelled{color:#7A8680}
+.cal .day .sc{background:#1E2F63;color:#fff;white-space:nowrap;padding:3px 0;font-size:12px;line-height:1.25;letter-spacing:-.05em}
+.cal .day .sc.ev{background:#6A3FA3}.cal .day .sc.off{background:#DDE1DF;color:#5E6863}
+.cal .day .sc.full_{width:calc(100% - 5px);margin:1px auto 2px;font-size:11px;line-height:1.36;letter-spacing:-.06em;box-shadow:0 0 0 3px #F2B200}
+.cal .day .sc.long{white-space:normal}
+.legend{justify-content:center;gap:24px}.sw{display:inline-block;width:24px;height:18px;border-radius:5px;vertical-align:-3px}.legend>span{gap:6px}.sw.evs{background:#6A3FA3}.sw.full_{width:20px;height:13px;margin:0 4px;background:#fff;box-shadow:0 0 0 3px #F2B200;vertical-align:-1px}
+@media(max-width:350px){.cal .day .sc{font-size:11px;letter-spacing:-.09em}.cal .day .sc.full_{font-size:10px}.legend{gap:14px}}
+@media(max-width:350px){.cal .day .sc.full_{font-size:10px;letter-spacing:-.13em}}

@@ -20,7 +20,7 @@ const PATHS = {
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const COURT = '<svg class="court" viewBox="0 0 220 300" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M10 10h200v280H10zM25 10v280M195 10v280M10 28h200M10 272h200M10 104h200M10 196h200M110 10v94M110 196v94"/><path d="M2 150h216" stroke-dasharray="4 4"/></svg>';
 /** gas/01_Schema.gs の APP_VERSION と必ずそろえる */
-const VERSION = '1.7', UPDATED = '2026年12月28日';
+const VERSION = '1.8', UPDATED = '2026年12月28日';
 const WD = '日月火水木金土';
 const wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const wcls = n => (n === 0 ? 'sun' : n === 6 ? 'sat' : '');
@@ -145,7 +145,8 @@ function dayMark(list) {
   const k = ['confirmed', 'offered', 'waiting'].find(s => live.some(p => p.my === s)) || 'none';
   return [k, MY[k][1], MY[k][0]];
 }
-const mk = (c, ic) => `<span class="mk ${c}">${ic ? icon(ic) : ''}</span>`;
+/** カレンダーの色の見本 */
+const swatch = c => `<i class="sw ${c}"></i>`;
 /** 満員(申し込むとキャンセル待ちになる)。中止と終わった練習は含めない */
 const isFull = p => live(p) && !p.room;
 function calHtml(y, m) {
@@ -155,12 +156,12 @@ function calHtml(y, m) {
     const ds = `${S.ym}-${String(d).padStart(2, '0')}`, l = inMonth.filter(p => p.date === ds), c = `day ${ds < today() ? 'past' : ''} ${ds === today() ? 'today' : ''}`;
     if (l.length) {
       const k = dayMark(l);
-      g += `<button class="${c} has" data-a="day" data-d="${ds}" aria-label="${md(ds)} ${l.map(p => esc(place(p)) + (isFull(p) ? '(満員)' : '')).join('、')} ${k[2]}"><em>${d}</em>${mk(k[0], k[1])}${l.slice(0, 2).map(p => `<small class="sc ${p.phase === 'cancelled' ? 'off' : p.event ? 'ev' : slotCls(p.start)} ${isFull(p) ? 'full_' : ''}">${esc(p.short)}</small>`).join('')}${l.length > 2 ? `<small>他${l.length - 2}</small>` : ''}</button>`;
+      g += `<button class="${c} has c-${k[0]}" data-a="day" data-d="${ds}" aria-label="${md(ds)} ${l.map(p => esc(place(p)) + (isFull(p) ? '(満員)' : '')).join('、')} ${k[2]}"><em>${d}</em>${l.slice(0, 2).map(p => `<small class="sc ${p.phase === 'cancelled' ? 'off' : p.event ? 'ev' : ''} ${isFull(p) ? 'full_' : ''} ${p.short.length > 4 ? 'long' : ''}">${esc(p.short)}</small>`).join('')}${l.length > 2 ? `<small>他${l.length - 2}</small>` : ''}</button>`;
     } else g += `<div class="${c}"><em>${d}</em></div>`;
   }
   g += '<div class="day"></div>'.repeat((7 - ((first + days) % 7)) % 7);
   return `<div class="cal" id="cal"><div class="mon"><button class="ib" data-a="month" data-n="-1" aria-label="前の月">${icon('left')}</button><h2>${y}年 <span class="num">${m}</span>月</h2><button class="ib" data-a="month" data-n="1" aria-label="次の月">${icon('right')}</button></div>
-    <div class="grid">${g}</div><div class="legend"><span>${mk('confirmed', 'check')}参加</span><span>${mk('waiting', 'clock')}待ち</span><span>${mk('none')}未参加</span><span>${mk('cancelled', 'x')}中止</span><span><i class="tc full_"></i>満員</span></div></div>`;
+    <div class="grid">${g}</div><div class="legend"><span>${swatch('c-confirmed')}参加</span><span>${swatch('c-waiting')}キャンセル待ち</span><span>${swatch('full_')}満員</span></div></div>`;
 }
 const planHtml = p => `<button class="plan one" data-a="detail" data-id="${p.id}"><span>${evb(p)}<b class="pl">${esc(place(p))}</b>${when(p)}<span class="tags">${p.phase === 'cancelled' ? phaseTag(p) : myTag(p, true) + heldTag(p)}</span></span>${icon('right')}</button>`;
 
@@ -267,9 +268,9 @@ function viewHelp() {
     ${S.guestMax ? q('友だちを連れてくる(ゲスト)', ['練習を開き、参加者の下の<b>「ゲストを申請する」</b>を押します。', '管理者が承認すると、参加になります。満員のときはキャンセル待ちに入ります。', `1回の練習につき、1人${S.guestMax}名までです。`]) : ''}
     ${q('メールで知らせを受け取る', ['「マイページ」でメールアドレスを登録します。', 'キャンセルが出て順番が来たときや、参加予定の練習が中止になったときに届きます。', '確認のメールが届かないときは、迷惑メールの中を見てください。'])}
     ${q('ホーム画面に置く', ['下のボタンを押すと、SafariやChromeでCCBが開きます。<span class="stack" style="display:block"><button class="btn line" data-a="homeOpen">ブラウザで開く</button></span>', '開いた画面の案内のとおりに、<b>共有ボタン</b>から<b>「ホーム画面に追加」</b>を押します。', '次からは、ホーム画面のアイコンで開けます。最初と30日ごとに、LINEのログインがあります。'])}
-    ${S.friendUrl ? q('公式LINEを友だち追加する', [`<a class="btn line" href="${esc(S.friendUrl)}" target="_blank" rel="noopener">友だち追加する</a>`, '公式LINEのトークの下にあるメニューから、このアプリをすぐ開けます。']) : ''}
+    ${S.friendUrl ? q('公式LINEを友だち追加する', [`<a class="btn line" href="${esc(S.friendUrl)}" target="_blank" rel="noopener">友だち追加する</a>`, '公式LINEのトークの下にあるメニューから、このアプリをすぐ開けます。', 'LINEのお知らせを受け取るには、友だち追加が必要です。']) : ''}
     ${q('退会する', ['しばらく来られないだけなら、そのままで大丈夫です。', 'やめるときは、「マイページ」のいちばん下の「退会する」を押します。', 'LINEグループは、ご自分で退出してください。'])}
-    ${q('色の見分け方', [`カレンダーの印: ${[['confirmed', 'check', '参加'], ['waiting', 'clock', '待ち'], ['none', '', '未参加'], ['cancelled', 'x', '中止']].map(([c, ic, t]) => `<span class="lk">${mk(c, ic)}${t}</span>`).join('')}`, '時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', '学校名が<b>黄色い枠</b>で囲まれていたら満員です。申し込むとキャンセル待ちになります。', '<i class="tc ev"></i> の「大会」は、大会の日です。参加費がいつもと違うことがあります。', '<b>ピンクの丸</b>は、遅れて来る人です。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
+    ${q('色の見分け方', [`カレンダーの日にちの色は、${swatch('c-confirmed')} 参加、${swatch('c-waiting')} キャンセル待ちです。色のない日は、申し込んでいません。`, `学校名が ${swatch('full_')} <b>黄色い枠</b>で囲まれていたら満員です。申し込むとキャンセル待ちになります。`, '学校名が灰色で、線が引いてある日は中止です。', `${swatch('evs')} 紫は大会の日です。参加費がいつもと違うことがあります。`, '一覧の時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', '<b>ピンクの丸</b>は、遅れて来る人です。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
     ${S.me.staff ? `<h2 class="h">運営スタッフの使い方</h2>
     ${q('今日の受付をする', ['練習の日は、その練習に<b>「受付する」</b>と出ます。押して開くと、上のほうで受付ができます。',  '来た人の「来た」を押します。「現金」か「チケット」を押すと、上に小さく並びます。', '直すときは、上のアイコンを押します。', '急に来たメンバーは、「当日に来た人を追加」から入れられます。', '<b>「受付」</b>の字を押すと、閉じたり開いたりできます。その日は、開き直しても閉じたままです。', '電話などで遅刻の連絡があった人は、「参加」のアイコンを押すと「遅れます」が付きます。もう一度押すと消えます。', '開始から時間がたっても「来た」がない人は、「まだ来ていません」と出ます。1人でも「来た」を押した日だけ出ます。'])}
     ${S.me.admin ? '' : q('メンバーを見る', ['下の「運営」→「メンバー」で、名前と参加・キャンセルの回数を見られます。', '<b>回数は、ほかの人に話さないでください。</b>'])}
@@ -299,7 +300,7 @@ function viewMe() {
     <section class="sec"><h2>お知らせ</h2><form data-f="email"><p class="sub">参加予定の練習が中止になったときにも届きます。アドレスは管理者だけに見えます。</p>
     <label class="f"><span>メールアドレス</span><input id="em-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100" value="${esc(d.email)}" placeholder="登録していません"></label><p class="err" role="alert"></p><div class="stack"><button class="btn line">${d.email ? '変更を保存' : '登録する'}</button></div></form>
     <h3 class="h">キャンセル待ちの順番が来たとき</h3><label class="chk"><input type="checkbox" id="pf-mail" data-c="pref" ${d.offerMail !== false ? 'checked' : ''}><span>メールで受け取る${d.email ? '' : '<small>先にメールアドレスを登録してください</small>'}</span></label>
-    ${d.lineOn ? `<label class="chk"><input type="checkbox" id="pf-line" data-c="pref" ${d.offerLine ? 'checked' : ''}><span>LINEで受け取る(お試し中)<small>公式LINEの友だち追加が必要です。LINEは届かないことがあります。メールの登録もおすすめします</small></span></label><a class="btn line s gb" href="${esc(d.friendUrl)}" target="_blank" rel="noopener">公式LINEを友だち追加</a>` : ''}<div id="pf-none">${noReach(d)}</div>${S.offerHours ? `<p class="sub" style="margin-top:12px">${waitText()}</p>` : ''}</section>
+    ${d.lineOn ? `<label class="chk"><input type="checkbox" id="pf-line" data-c="pref" ${d.offerLine ? 'checked' : ''}><span>LINEで受け取る(お試し中)<small>届かないことがあるので、メールの登録もおすすめします</small></span></label>` : ''}<div id="pf-none">${noReach(d)}</div>${S.offerHours ? `<p class="sub" style="margin-top:12px">${waitText()}</p>` : ''}</section>
     <section class="sec"><details class="rec"><summary>参加した練習(${past.length}回)</summary>${more(past, line, 'まだありません。')}</details><details class="rec"><summary>キャンセルした練習</summary>${more(d.records, line, 'ありません。')}</details><button class="lt quit" data-a="leave">退会する</button></section>`;
 }
 
