@@ -282,3 +282,7 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 .cx{padding:16px 0;border-bottom:1px solid var(--line);line-height:1.6}.ch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.nm{font-size:23px;font-weight:800;text-align:left;overflow-wrap:anywhere}button.nm,.pn{text-decoration:underline;text-decoration-color:#A9C7B7;text-underline-offset:5px;min-height:44px}.pn{text-align:left;display:block}
 .pick.why{grid-template-columns:1fr 1fr}.pick.why legend small{display:block;margin:0}[hidden]{display:none!important}
 @media(max-width:350px){.db{grid-template-columns:1fr 1fr}.db:not(.few) .tg:first-child{grid-column:1/-1}.tg{font-size:17px}}
+
+.hb{display:flex;align-items:center;gap:6px}.brand .hb button{margin:-8px 0}.brand .hb{margin-right:-10px}.bell{position:relative}.brand .bell{color:#fff}.bell svg.i{width:28px;height:28px}
+.bell .num{position:absolute;top:1px;right:-1px;background:var(--bad);color:#fff;font-size:15px;line-height:21px;min-width:21px;border-radius:11px;padding:0 5px;box-shadow:0 0 0 2px #fff}
+.todo+.todo{border-top:1px solid rgba(255,255,255,.45)}.unr{background:#FFF6DC;margin:0 -20px;padding-left:20px;padding-right:20px}.cx .memo{margin:4px 0}
