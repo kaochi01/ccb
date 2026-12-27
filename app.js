@@ -20,7 +20,7 @@ const PATHS = {
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const COURT = '<svg class="court" viewBox="0 0 220 300" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M10 10h200v280H10zM25 10v280M195 10v280M10 28h200M10 272h200M10 104h200M10 196h200M110 10v94M110 196v94"/><path d="M2 150h216" stroke-dasharray="4 4"/></svg>';
 /** SERVER は、この画面に必要なGoogle側の版。gas/01_Schema.gs の APP_VERSION と必ずそろえる。画面だけ直したときは VERSION だけを上げる */
-const VERSION = '1.9', SERVER = '1.8', UPDATED = '2026年12月28日';
+const VERSION = '2.0', SERVER = '1.8', UPDATED = '2026年12月28日';
 const WD = '日月火水木金土';
 const wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const wcls = n => (n === 0 ? 'sun' : n === 6 ? 'sat' : '');
@@ -73,9 +73,7 @@ const myTag = (p, always) => (p.my === 'none' && !always ? '' : tag(p.my, p.my =
 const waitTag = p => (live(p) && p.waiting ? tag('waiting', `待ち${p.waiting}人`) : '');
 const parkTag = p => (p.parking === 'none' ? tag('park', '駐車場なし') : '');
 const dateBox = d => `<div class="date"><span class="m num">${+d.slice(5, 7)}月</span><span class="d num">${+d.slice(8, 10)}</span><span class="w ${wcls(wd(d))}">${WD[wd(d)]}</span></div>`;
-/** 時間帯は色で見分ける。朝=水色、昼=オレンジ、夜=紺 */
-const slotCls = s => (s < '11:30' ? 'am' : s < '17:00' ? 'pm' : 'nt');
-const chip = t => `<span class="tc num ${slotCls(t)}">${esc(t)}</span>`;
+const chip = t => `<span class="tc num">${esc(t)}</span>`;
 const yen = p => (p.fee ? `参加費 <b class="num">${Number(p.fee).toLocaleString()}</b>円` : '参加費 無料');
 /** いつ・いくら。学校名のすぐ下に、いつも同じ形で出す */
 const when = p => `<span class="when"><b>${mdw(p.date)}</b>${chip(p.start + '〜' + p.end)}</span><span class="fee">${yen(p)}</span>`;
@@ -270,7 +268,7 @@ function viewHelp() {
     ${q('ホーム画面に置く', ['下のボタンを押すと、SafariやChromeでCCBが開きます。<span class="stack" style="display:block"><button class="btn line" data-a="homeOpen">ブラウザで開く</button></span>', '開いた画面の案内のとおりに、<b>共有ボタン</b>から<b>「ホーム画面に追加」</b>を押します。', '次からは、ホーム画面のアイコンで開けます。最初と30日ごとに、LINEのログインがあります。'])}
     ${S.friendUrl ? q('公式LINEを友だち追加する', [`<a class="btn line" href="${esc(S.friendUrl)}" target="_blank" rel="noopener">友だち追加する</a>`, '公式LINEのトークの下にあるメニューから、このアプリをすぐ開けます。', 'LINEのお知らせを受け取るには、友だち追加が必要です。']) : ''}
     ${q('退会する', ['しばらく来られないだけなら、そのままで大丈夫です。', 'やめるときは、「マイページ」のいちばん下の「退会する」を押します。', 'LINEグループは、ご自分で退出してください。'])}
-    ${q('色の見分け方', [`カレンダーの学校名が ${swatch('jn')} 緑は参加、${swatch('wt')} 黄色はキャンセル待ちです。`, '学校名の文字が<b class="lf">オレンジ</b>の日は満員です。申し込むとキャンセル待ちになります。', '灰色で線が引いてある日は中止です。', '<b class="lv">紫の文字</b>は大会の日です。参加費がいつもと違うことがあります。', '赤い丸は今日です。', '一覧の時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', '<b>ピンクの丸</b>は、遅れて来る人です。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
+    ${q('色の見分け方', [`カレンダーの学校名が ${swatch('jn')} 緑は参加、${swatch('wt')} 黄色はキャンセル待ちです。`, '学校名の文字が<b class="lf">オレンジ</b>の日は満員です。申し込むとキャンセル待ちになります。', '灰色で線が引いてある日は中止です。', '<b class="lv">紫の文字</b>は大会の日です。参加費がいつもと違うことがあります。', '赤い丸は今日です。', '<b>ピンクの丸</b>は、遅れて来る人です。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
     ${S.me.staff ? `<h2 class="h">運営スタッフの使い方</h2>
     ${q('今日の受付をする', ['練習の日は、その練習に<b>「受付する」</b>と出ます。押して開くと、上のほうで受付ができます。',  '来た人の「来た」を押します。「現金」か「チケット」を押すと、上に小さく並びます。', '直すときは、上のアイコンを押します。', '急に来たメンバーは、「当日に来た人を追加」から入れられます。', '<b>「受付」</b>の字を押すと、閉じたり開いたりできます。その日は、開き直しても閉じたままです。', '電話などで遅刻の連絡があった人は、「参加」のアイコンを押すと「遅れます」が付きます。もう一度押すと消えます。', '開始から時間がたっても「来た」がない人は、「まだ来ていません」と出ます。1人でも「来た」を押した日だけ出ます。'])}
     ${S.me.admin ? '' : q('メンバーを見る', ['下の「運営」→「メンバー」で、名前と参加・キャンセルの回数を見られます。', '<b>回数は、ほかの人に話さないでください。</b>'])}
