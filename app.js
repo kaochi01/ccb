@@ -20,7 +20,7 @@ const PATHS = {
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const COURT = '<svg class="court" viewBox="0 0 220 300" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M10 10h200v280H10zM25 10v280M195 10v280M10 28h200M10 272h200M10 104h200M10 196h200M110 10v94M110 196v94"/><path d="M2 150h216" stroke-dasharray="4 4"/></svg>';
 /** gas/01_Schema.gs の APP_VERSION と必ずそろえる */
-const VERSION = '1.6', UPDATED = '2026年12月28日';
+const VERSION = '1.7', UPDATED = '2026年12月28日';
 const WD = '日月火水木金土';
 const wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const wcls = n => (n === 0 ? 'sun' : n === 6 ? 'sat' : '');
@@ -260,8 +260,8 @@ function viewHelp() {
   return `<header class="head"><h1>使い方</h1></header><section class="sec" style="padding-top:0">
     ${q('練習に参加する', ['「練習」で、参加したい練習を押します。参加する人の名前と地図も見られます。', '下の<b>「参加する」</b>を押します。', '確認の画面で、もう一度「参加する」を押すと決まりです。'])}
     ${q('遅れて行くとき', ['参加が決まった練習を開き、<b>「遅刻します」</b>を押します。前の日からでも押せます。', 'ひとことを書けます。書かなくてもかまいません。みんなに見えます。', 'あとから直したり、取り消したりできます。'])}
-    ${q('参加をやめる', ['その練習の<b>「参加をキャンセルする」</b>を押します。', '待っている人がいるときは、LINEでも知らせてください。連絡文を送るボタンが出ます。', S.rejoinMinutes ? `一度やめると、${S.rejoinMinutes}分間は同じ練習に申し込めません。` : ''])}
-    ${q('満員のとき(キャンセル待ち)', ['<b>「キャンセル待ちに登録」</b>を押すと、順番に並びます。', 'キャンセルが出ると、先頭の人から案内します。アプリを開くと、黄色い画面で大きく出ます。', `<b>「参加する」か「参加しない」</b>を選んでください。返事を待つのは、前日まで${S.offerHours}時間、当日${S.offerHoursSameDay}時間です。過ぎると次の人に回ります。`, 'メールを登録しておくと、順番が来たときに届きます。'])}
+    ${q('参加をやめる', ['その練習の<b>「参加をキャンセルする」</b>を押します。', '待っている人がいるときは、次の人に自動で案内します。グループへの連絡はいりません。', S.rejoinMinutes ? `一度やめると、${S.rejoinMinutes}分間は同じ練習に申し込めません。` : ''])}
+    ${q('満員のとき(キャンセル待ち)', ['<b>「キャンセル待ちに登録」</b>を押すと、順番に並びます。', 'キャンセルが出ると、先頭の人から案内します。アプリを開くと、黄色い画面で大きく出ます。', `<b>「参加する」か「参加しない」</b>を選んでください。${waitText()}`, '「マイページ」でメールを登録しておくと、順番が来たときに届きます。'])}
     ${q('人数が足りないとき', ['練習ごとに、最低人数があります。', `ふつうは<b>前日の${S.decideTime}</b>までに集まらないと、自動で中止になります。残り時間は練習の一覧に出ます。`, '中止になった練習は、灰色で「中止」と出ます。'])}
     ${q('当日のキャンセル', ['練習の日の0時からは「当日キャンセル」になります。', S.sameDayLimit > 0 ? `連絡なしの欠席と合わせて${per}で${S.sameDayLimit}回になると、しばらくは当日に空きがあるときだけ参加できます。期間が過ぎると、自動で元に戻ります。` : '', '急病など、ご事情があるときは管理者に伝えてください。'])}
     ${S.guestMax ? q('友だちを連れてくる(ゲスト)', ['練習を開き、参加者の下の<b>「ゲストを申請する」</b>を押します。', '管理者が承認すると、参加になります。満員のときはキャンセル待ちに入ります。', `1回の練習につき、1人${S.guestMax}名までです。`]) : ''}
@@ -284,6 +284,10 @@ function viewHelp() {
     ${q('学校の順番や初期値を変える', ['「管理」→「会場」の矢印で、よく使う学校を上にできます。', '参加費、定員、時間のボタンなどは「管理」→「設定」で変えられます。', '「会場」で「駐車場なし」に印を付けると、練習の一覧に出ます。'])}` : ''}${verHtml()}</section>`;
 }
 
+/** 返事を待つ時間。「設定」の時間と連動する */
+const waitText = () => `順番が来たら、<b>${S.offerHours}時間以内</b>(当日は<b>${S.offerHoursSameDay}時間以内</b>)に返事をしてください。過ぎると次の人に回ります。`;
+/** お知らせがどれも届かない人に、アプリで確かめてもらう */
+const noReach = d => ((d.offerMail !== false && d.email) || (d.lineOn && d.offerLine) ? '' : '<p class="note warn"><b>今はお知らせが届きません。</b><br>アプリを開いて確認してください。</p>');
 function viewMe() {
   const d = S.page; if (!d) return loading;
   const more = (l, f, none) => (l.length ? `<ul class="hist">${l.slice(0, 30).map(f).join('')}</ul>${l.length > 30 ? '<p class="sub">新しい30件を表示しています</p>' : ''}` : `<p class="sub" style="padding:12px 0">${none}</p>`);
@@ -295,7 +299,7 @@ function viewMe() {
     <section class="sec"><h2>お知らせ</h2><form data-f="email"><p class="sub">参加予定の練習が中止になったときにも届きます。アドレスは管理者だけに見えます。</p>
     <label class="f"><span>メールアドレス</span><input id="em-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100" value="${esc(d.email)}" placeholder="登録していません"></label><p class="err" role="alert"></p><div class="stack"><button class="btn line">${d.email ? '変更を保存' : '登録する'}</button></div></form>
     <h3 class="h">キャンセル待ちの順番が来たとき</h3><label class="chk"><input type="checkbox" id="pf-mail" data-c="pref" ${d.offerMail !== false ? 'checked' : ''}><span>メールで受け取る${d.email ? '' : '<small>先にメールアドレスを登録してください</small>'}</span></label>
-    ${d.lineOn ? `<label class="chk"><input type="checkbox" id="pf-line" data-c="pref" ${d.offerLine ? 'checked' : ''}><span>LINEで受け取る(お試し中)<small>公式LINEの友だち追加が必要です。LINEは届かないことがあります。メールの登録もおすすめします</small></span></label><a class="btn line s gb" href="${esc(d.friendUrl)}" target="_blank" rel="noopener">公式LINEを友だち追加</a>` : ''}</section>
+    ${d.lineOn ? `<label class="chk"><input type="checkbox" id="pf-line" data-c="pref" ${d.offerLine ? 'checked' : ''}><span>LINEで受け取る(お試し中)<small>公式LINEの友だち追加が必要です。LINEは届かないことがあります。メールの登録もおすすめします</small></span></label><a class="btn line s gb" href="${esc(d.friendUrl)}" target="_blank" rel="noopener">公式LINEを友だち追加</a>` : ''}<div id="pf-none">${noReach(d)}</div>${S.offerHours ? `<p class="sub" style="margin-top:12px">${waitText()}</p>` : ''}</section>
     <section class="sec"><details class="rec"><summary>参加した練習(${past.length}回)</summary>${more(past, line, 'まだありません。')}</details><details class="rec"><summary>キャンセルした練習</summary>${more(d.records, line, 'ありません。')}</details><button class="lt quit" data-a="leave">退会する</button></section>`;
 }
 
@@ -471,7 +475,7 @@ function sheetDetail(p) {
     ${off ? '' : `<h3 class="h">参加 <span class="num">${p.people.length}</span>${live(p) && p.capacity - p.count - p.offered > 0 ? `<small>あと${p.capacity - p.count - p.offered}人入れます</small>` : ''}</h3>${p.people.length ? names(p.people, 0, p.id) + (p.people.some(x => x.id) ? `<p class="sub lh">ほかの人が遅れるときは、その人のアイコンを押します。</p>` : '') + lateBox(p) : '<p class="sub">まだいません。最初の1人になりませんか?</p>'}
     ${p.myGuests.map(g => `<div class="man"><span><span class="sub">自分のゲスト</span><br><b>${esc(g.name)}</b></span><span class="ops">${tag(g.state === 'confirmed' ? 'confirmed' : 'waiting', GST[g.state])}${live(p) ? `<button class="ib" data-a="askGuestOff" data-g="${g.id}" data-n="${esc(g.name)}" data-id="${p.id}" aria-label="${esc(g.name)}さんを取り消す">${icon('x')}</button>` : ''}</span></div>`).join('')}
     ${p.phase === 'open' && !S.rule.limited && p.myGuests.length < S.guestMax ? `<button class="btn line s gb" data-a="guestForm" data-id="${p.id}">${icon('plus')}ゲストを申請する</button>` : ''}
-    ${p.queue.length ? `<h3 class="h">キャンセル待ち <span class="num">${p.queue.length}</span></h3>${names(p.queue, 1)}<p class="note warn">参加できなくなったときは、待っている人のために、LINEでも連絡してください。</p>` : ''}`}
+    ${p.queue.length ? `<h3 class="h">キャンセル待ち <span class="num">${p.queue.length}</span></h3>${names(p.queue, 1)}` : ''}`}
     ${S.me.staff && p.left.length ? `<h3 class="h">キャンセルした人 <span class="num">${p.left.length}</span></h3><p class="sub">管理者と運営スタッフだけに見えます。</p>${p.left.map(x => `<div class="cl">${avatar(x, 1)}<div><b>${esc(x.name)}</b>${x.guest ? tag('', 'ゲスト') : ''}${x.sameDay ? tag('cancelled', '当日') : ''}<p>${x.reason ? esc(x.reason) : '<span class="sub">理由は答えていません</span>'}</p></div></div>`).join('')}` : ''}
     ${memo(p)}<h3 class="h" id="map">地図</h3>${p.address && p.address !== p.school ? `<p class="sub">${esc(p.address)}</p>` : ''}${mapBox(p)}${live(p) ? `<div class="stack">${share('この練習をLINEで送る', `${head(p)}\n${p.room ? `あと${p.capacity - p.count - p.offered}人参加できます` : 'キャンセル待ちを受け付けています'}`)}</div>` : ''}${S.me.admin ? admBox(p) : ''}`,
   { h: `<button class="ttl" data-a="toMap" aria-label="${esc(place(p))} 地図を見る">${esc(place(p))}${icon('pin')}</button>`, foot: actionBtn(p) });
@@ -642,16 +646,15 @@ const A = {
   },
   askJoin(b) {
     const p = find(b.dataset.id), full = !p.room;
-    ask(full ? 'キャンセル待ちに登録しますか?' : 'この練習に参加しますか?', brief(p) + (full ? `<p class="note warn">現在${p.waiting}人が待っています。空きが出ると順番に案内します。アプリで「参加する・しない」を選んでください。</p>` : ''), full ? 'キャンセル待ちに登録' : '参加する', full ? 'wait' : '', async () => {
+    ask(full ? 'キャンセル待ちに登録しますか?' : 'この練習に参加しますか?', brief(p) + (full ? `<p class="note warn">${p.waiting ? `現在${p.waiting}人が待っています。` : ''}空きが出ると順番に案内します。<br>${waitText()}</p>` : ''), full ? 'キャンセル待ちに登録' : '参加する', full ? 'wait' : '', async () => {
       const r = await call('join', { id: p.id }); put(r); closeSheet(); toast(r.my === 'confirmed' ? '参加が確定しました' : `キャンセル待ち ${r.myOrder}番目で登録しました`);
     });
   },
   askCancel(b) {
     const p = find(b.dataset.id), w = p.my === 'waiting', sd = !w && p.date === today(), per = S.sameDayDays % 30 ? `${S.sameDayDays}日` : `${S.sameDayDays / 30}か月`;
-    ask(w ? 'キャンセル待ちをやめますか?' : '参加をキャンセルしますか?', brief(p) + (sd ? `<p class="note bad strong"><b>当日キャンセルになります</b><br>${S.sameDayLimit > 0 ? `${per}で${S.sameDayLimit}回になると、しばらく当日参加のみになります。<br>` : ''}急病など、ご事情があるときは管理者に伝えてください。</p>` : '') + (p.waiting && !w ? '<p class="note warn"><b>キャンセル待ちの人がいます</b><br>キャンセルしたら、LINEでも連絡してください。次の画面から連絡文を送れます。</p>' : '') + (S.rejoinMinutes ? `<p class="note">一度やめると、${S.rejoinMinutes}分間はこの練習に申し込めません。</p>` : '') + (w ? '' : `<fieldset class="pick why"><legend>理由<small>管理者と運営スタッフだけに見えます</small></legend>${['体調不良', '仕事', '家の用事', 'その他', '答えない'].map((t, i) => `<label><input type="radio" name="why" id="why-${i}" value="${t}" data-c="why"><span>${t}</span></label>`).join('')}</fieldset><label class="f" id="why-more" hidden><span>その他の理由<small>任意</small></span><input id="ask-reason" name="reason" maxlength="100"></label>`), w ? 'キャンセル待ちをやめる' : '参加をキャンセルする', 'bad', async () => {
+    ask(w ? 'キャンセル待ちをやめますか?' : '参加をキャンセルしますか?', brief(p) + (sd ? `<p class="note bad strong"><b>当日キャンセルになります</b><br>${S.sameDayLimit > 0 ? `${per}で${S.sameDayLimit}回になると、しばらく当日参加のみになります。<br>` : ''}急病など、ご事情があるときは管理者に伝えてください。</p>` : '') + (p.waiting && !w ? '<p class="note warn"><b>キャンセル待ちの人がいます</b><br>キャンセルすると、次の人に自動で案内します。グループへの連絡はいりません。</p>' : '') + (S.rejoinMinutes ? `<p class="note">一度やめると、${S.rejoinMinutes}分間はこの練習に申し込めません。</p>` : '') + (w ? '' : `<fieldset class="pick why"><legend>理由<small>管理者と運営スタッフだけに見えます</small></legend>${['体調不良', '仕事', '家の用事', 'その他', '答えない'].map((t, i) => `<label><input type="radio" name="why" id="why-${i}" value="${t}" data-c="why"><span>${t}</span></label>`).join('')}</fieldset><label class="f" id="why-more" hidden><span>その他の理由<small>任意</small></span><input id="ask-reason" name="reason" maxlength="100"></label>`), w ? 'キャンセル待ちをやめる' : '参加をキャンセルする', 'bad', async () => {
       const c = ($('[name=why]:checked') || {}).value || '', more = val('ask-reason').trim(), r = await call('cancel', { id: p.id, reason: c === '答えない' ? '' : c === 'その他' && more ? `その他: ${more}` : c }); put(r); const nx = r.queue.find(x => x.offered);
-      if (!w && nx) openSheet('LINEで連絡してください', `<p>キャンセルしました。空いた席は、キャンセル待ち1番目の<b>${esc(nx.name)}さん</b>に案内しています。</p><p class="sub" style="margin-top:8px">気づいてもらえるように、CCBのグループなどでも知らせてください。</p><div class="stack">${share('LINEで連絡文を送る', `${head(p)}\n1人分の席が空きました。\nキャンセル待ち1番目の${nx.name}さん、アプリで「参加する・しない」を選んでください。`, '')}<button class="btn line" data-a="close">閉じる</button></div>`);
-      else { closeSheet(); toast(w ? 'キャンセル待ちを取り消しました' : 'キャンセルしました'); }
+      closeSheet(); toast(w ? 'キャンセル待ちを取り消しました' : nx ? 'キャンセルしました。次の人に案内しました' : 'キャンセルしました');
     });
   },
   run(b) { busy(b, S.run); },
@@ -845,7 +848,7 @@ document.addEventListener('change', e => {
   if (t.dataset.c === 'why') { $('#why-more').hidden = t.value !== 'その他'; return; }
   if (t.dataset.c === 'pref') {
     const g = id => ($(id) ? $(id).checked : false); t.disabled = true;
-    return call('prefs', { offerMail: g('#pf-mail'), offerLine: $('#pf-line') ? g('#pf-line') : !!S.page.offerLine }).then(r => { Object.assign(S.page, r); toast(t.checked ? '届くようにしました' : '届かないようにしました'); }, e => { t.checked = !t.checked; toast(e.message); }).then(() => { t.disabled = false; });
+    return call('prefs', { offerMail: g('#pf-mail'), offerLine: $('#pf-line') ? g('#pf-line') : !!S.page.offerLine }).then(r => { Object.assign(S.page, r); if ($('#pf-none')) $('#pf-none').innerHTML = noReach(S.page); toast(t.checked ? '届くようにしました' : '届かないようにしました'); }, e => { t.checked = !t.checked; toast(e.message); }).then(() => { t.disabled = false; });
   }
   if (t.dataset.c === 'notify') { t.disabled = true; call('admin.notify', { memberId: t.dataset.id, on: t.checked }).then(() => { const m = S.admin.members.find(x => x.id === t.dataset.id); m.notify = t.checked; render(); toast(t.checked ? `${m.name}さんに届くようにしました` : `${m.name}さんには送りません`); }, x => { t.checked = !t.checked; toast(x.message); }).then(() => { t.disabled = false; }); }
 });
