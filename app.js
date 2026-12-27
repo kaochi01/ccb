@@ -20,7 +20,7 @@ const PATHS = {
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const COURT = '<svg class="court" viewBox="0 0 220 300" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M10 10h200v280H10zM25 10v280M195 10v280M10 28h200M10 272h200M10 104h200M10 196h200M110 10v94M110 196v94"/><path d="M2 150h216" stroke-dasharray="4 4"/></svg>';
 /** gas/01_Schema.gs の APP_VERSION と必ずそろえる */
-const VERSION = '1.4', UPDATED = '2026年12月27日';
+const VERSION = '1.5', UPDATED = '2026年12月28日';
 const WD = '日月火水木金土';
 const wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const wcls = n => (n === 0 ? 'sun' : n === 6 ? 'sat' : '');
@@ -315,11 +315,16 @@ function aVenues(d) {
   return `<div class="bar2"><h2>登録済みの会場</h2><button class="btn s" data-a="editVenue">${icon('plus')}会場を追加</button></div>${d.venues.length ? `<p class="sub">よく使う学校を上にすると、練習を作るときも上に出ます。</p>` + d.venues.map((v, i) => `<div class="vr"><button class="plan" style="grid-template-columns:1fr" data-a="editVenue" data-id="${v.id}"><span><b class="pl">${esc(place(v))}</b><span class="sub">定員 ${v.capacity}人${v.noParking ? '　駐車場なし' : ''}${v.address && v.address !== v.school ? '<br>' + esc(v.address) : ''}</span></span></button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="up" aria-label="${esc(place(v))}を上へ" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="down" aria-label="${esc(place(v))}を下へ" ${i < d.venues.length - 1 ? '' : 'disabled'}>${icon('down')}</button></div>`).join('') : empty('pin', '会場を登録すると、練習を作るときに選ぶだけで済みます。')}`;
 }
 
+/** お知らせの種類。並びは gas/08_Notify.gs の NOTICE_KINDS と同じ */
+const KINDS = [['cancel', 'キャンセル', '当日も、前の日までも'], ['answer', '空いた席の返事', '参加する・しない・返事なし'], ['off', '人数不足の中止', ''], ['guest', 'ゲストの申請', ''], ['member', '参加申請と退会', '新しい人の申し込みなど']];
+const kindText = l => { const n = c => l.filter(x => x.startsWith(c)).length; return `メール${n('mail')}種類　LINE${n('line')}種類`; };
+const monthsHtml = (l, max) => `<div class="mo"><p><span>今月のLINE</span><b class="num">${l[0].line}</b>通${max ? `<small>上限${esc(max)}通</small>` : ''}</p><p><span>今月のメール</span><b class="num">${l[0].mail}</b>通</p></div>${l.slice(1).some(x => x.line + x.mail) ? `<details class="rec"><summary>前の月</summary>${l.slice(1).map(x => `<p class="mr"><span>${+x.ym.slice(0, 4)}年${+x.ym.slice(5)}月</span><span>LINE ${x.line}通　メール ${x.mail}通</span></p>`).join('')}</details>` : ''}`;
 function aSettings(d) {
   const s = d.settings, n = (k, l, u, lo, hi, h = '') => `<label class="set"><span>${l}${h ? `<small>${h}</small>` : ''}</span><span><input id="s-${k}" name="${k}" type="number" inputmode="numeric" min="${lo}" max="${hi}" required value="${esc(s[k])}">${u}</span></label>`;
   const admins = d.members.filter(m => m.admin);
-  return `<h2 class="h" style="margin-top:0">お知らせを受け取る管理者</h2><p class="sub">キャンセルや申請が、メールで届きます。開始${esc(s.lineHours)}時間前からはLINEにも届きます${d.lineReady ? '' : '(LINEはまだ準備中です)'}。</p>
-    ${admins.map(m => `<label class="chk"><input type="checkbox" data-c="notify" data-id="${m.id}" id="nt-${m.id}" ${m.notify ? 'checked' : ''}><span>${esc(m.name)}${m.email ? '' : '<small class="warn_">メール未登録。本人のマイページで登録してください</small>'}</span></label>`).join('')}
+  return `<h2 class="h" style="margin-top:0">お知らせを受け取る管理者</h2><p class="sub">印を付けた人に届きます。どのお知らせを受け取るかは、人ごとに選べます${d.lineReady ? '' : '(LINEはまだ準備中です)'}。</p>
+    ${admins.map(m => `<label class="chk"><input type="checkbox" data-c="notify" data-id="${m.id}" id="nt-${m.id}" ${m.notify ? 'checked' : ''}><span>${esc(m.name)}${m.email ? '' : '<small class="warn_">メール未登録。本人のマイページで登録してください</small>'}</span></label>${m.notify && m.kinds ? `<button class="btn line s gb kd" data-a="kinds" data-id="${m.id}">受け取るお知らせを選ぶ<small>${kindText(m.kinds)}</small></button>` : ''}`).join('')}
+    ${d.months ? `<h2>送った数</h2>${monthsHtml(d.months, s.notifyMonthlyMax)}` : ''}
     <form data-f="settings"><h2>時間のボタン</h2>${slotList().map((x, i) => `<div class="slot"><label><span class="vh">名前</span><input id="sl-n${i}" class="sn" value="${esc(x.n)}" maxlength="6" required></label><label><span class="vh">開始</span><input id="sl-s${i}" class="ss" type="time" value="${x.s}" required></label><label><span class="vh">終了</span><input id="sl-e${i}" class="se" type="time" value="${x.e}" required></label></div>`).join('')}
     <h2>練習を作るときの初期値</h2>${n('defaultFee', '参加費', '円', 0, 100000)}${n('defaultCapacity', '定員', '人', 1, 200)}${n('defaultMinCount', '最低開催人数', '人', 1, 200)}<label class="set"><span>開催を決める時刻<small>前日のこの時刻に人数が足りなければ中止</small></span><input id="s-decideTime" class="tm" name="decideTime" type="time" required value="${esc(s.decideTime)}"></label>
     <h2>申し込みのルール</h2>${n('rejoinMinutes', 'キャンセル後の再申し込み', '分後', 0, 1440)}${n('offerHours', '繰り上げの返事を待つ時間', '時間', 1, 72, '前日まで')}${n('offerHoursSameDay', '繰り上げの返事を待つ時間', '時間', 1, 12, '当日')}${n('guestMax', 'ゲストの申請', '人まで', 0, 10, '1人が1回の練習に申請できる数')}
@@ -348,7 +353,7 @@ const syncTag = () => (S.sync && S.sync !== '更新中' ? `<span class="sync" ro
 const bellBtn = () => (S.inbox ? `<button class="ib bell" data-a="alerts" aria-label="お知らせの履歴${S.inbox.alerts.length ? `、未確認${S.inbox.alerts.length}件` : ''}">${icon('bell')}${S.inbox.alerts.length ? `<span class="num">${S.inbox.alerts.length}</span>` : ''}</button>` : '');
 function alertsHtml() {
   const k = S.ahTab || 'in', { alerts, sent } = S.ah, ST = { queued: '送信待ち', sending: '送信中', sent: '送信済み', failed: '送れませんでした', skipped: '送っていません' };
-  return `<div class="seg" style="margin:0 0 10px" role="tablist">${[['in', '届いたお知らせ'], ['out', '送ったお知らせ']].map(([v, l]) => `<button role="tab" aria-selected="${k === v}" data-a="ahTab" data-k="${v}">${l}</button>`).join('')}</div><p class="sub">${k === 'in' ? '60日前までのお知らせです。' : 'アプリが送ったメールとLINEです。'}</p>${k === 'in'
+  return `<div class="seg" style="margin:0 0 10px" role="tablist">${[['in', '届いたお知らせ'], ['out', '送ったお知らせ']].map(([v, l]) => `<button role="tab" aria-selected="${k === v}" data-a="ahTab" data-k="${v}">${l}</button>`).join('')}</div><p class="sub">${k === 'in' ? '60日前までのお知らせです。' : 'アプリが送ったメールとLINEです。'}</p>${k === 'out' && S.ah.months ? monthsHtml(S.ah.months) : ''}${k === 'in'
     ? alerts.map(a => `<div class="cx ${a.unread ? 'unr' : ''}"><div class="ch"><b class="nm">${esc(a.title)}</b>${a.unread ? tag('cancelled', '新着') : ''}</div><p class="memo">${esc(a.body)}</p><p class="sub">${dt(a.at)}</p>${a.practiceId ? `<button class="pn" data-a="detail" data-id="${a.practiceId}">この練習を見る</button>` : ''}</div>`).join('') || empty('bell', 'お知らせはまだありません。')
     : sent.map(x => `<div class="cx"><div class="ch"><b>${esc(x.to)}さん</b>${tag(x.status === 'sent' ? 'held' : x.status === 'failed' || x.status === 'skipped' ? 'cancelled' : 'waiting', ST[x.status])}</div><p>${esc(x.title)}</p><p class="sub">${dt(x.at)} ${x.channel === 'line' ? 'LINE' : 'メール'}${x.error ? `<br>${esc(x.error)}` : ''}</p></div>`).join('') || empty('mail', '送ったお知らせはまだありません。')}`;
 }
@@ -676,6 +681,10 @@ const A = {
     const l = S.ah.alerts;
     if (l.some(a => a.unread)) call('admin.seen', { upto: l[0].at }).then(() => { S.inbox.alerts = []; render(); }, () => {}); // 開いたら確認済みにする
   },
+  kinds(b) {
+    const m = S.admin.members.find(x => x.id === b.dataset.id), box = (c, k, l) => `<label class="kc"><input type="checkbox" id="kd-${c}-${k}" value="${c}:${k}" ${m.kinds.includes(`${c}:${k}`) ? 'checked' : ''}>${l}</label>`;
+    openSheet(`${m.name}さんへのお知らせ`, `<form data-f="kinds" data-id="${m.id}">${KINDS.map(([k, t, h]) => `<div class="kr"><span><b>${t}</b>${h ? `<small>${h}</small>` : ''}</span>${box('mail', k, 'メール')}${box('line', k, 'LINE')}</div>`).join('')}<p class="note">練習についてのLINEは、開始${esc(S.admin.settings.lineHours)}時間前から届きます。「参加申請と退会」のLINEは、いつでも届きます。<br>印をはずしても、上のベルには全部残ります。</p><p class="err" role="alert"></p><div class="stack"><button class="btn">保存する</button></div></form>`);
+  },
   ahTab(b) { S.ahTab = b.dataset.k; $('#ah').innerHTML = alertsHtml(); },
   seen(b) { busy(b, async () => { await call('admin.seen', { upto: b.dataset.u }); S.inbox.alerts = []; closeSheet(); render(); }); },
   toAdmin() { const x = S.inbox; S.aTab = x.offers.length || x.guests ? 'practice' : 'member'; S.tab = 'admin'; S.aPast = false; render(); scrollTo(0, 0); load('admin', true); },
@@ -800,6 +809,7 @@ function lateDone(r) {
   if (S.pid === r.id) { const b = $('#lates'); if (b) b.outerHTML = lateBox(r); drawDesk(); }
 }
 const F = {
+  async kinds(d, form) { const r = await call('admin.kinds', { memberId: form.dataset.id, kinds: [...form.querySelectorAll('input:checked')].map(x => x.value) }); S.admin.members.find(x => x.id === form.dataset.id).kinds = r.kinds; closeSheet(); render(); toast('保存しました'); },
   async late(d, form) { const r = await call('late', { id: form.dataset.id, on: true, note: d.note }); lateDone(r); sheetDetail(r); toast('遅れることを知らせました'); },
   async apply(d) { S.bye = false; S.me = await call('apply', d); render(); scrollTo(0, 0); },
   async practice(d, form) {
@@ -823,7 +833,7 @@ document.addEventListener('change', e => {
   if (k && S.bulk) { if (t.dataset.i !== undefined) S.bulk.items[t.dataset.i][k] = t.type === 'checkbox' ? t.checked : t.value; else S.bulk[k] = t.type === 'checkbox' ? t.checked : t.value; markBulk(); }
   if (t.dataset.c === 'del') { t.checked ? S.del.add(t.value) : S.del.delete(t.value); return delCount(); }
   if (t.dataset.c === 'why') { $('#why-more').hidden = t.value !== 'その他'; return; }
-  if (t.dataset.c === 'notify') { t.disabled = true; call('admin.notify', { memberId: t.dataset.id, on: t.checked }).then(() => { const m = S.admin.members.find(x => x.id === t.dataset.id); m.notify = t.checked; toast(t.checked ? `${m.name}さんに届くようにしました` : `${m.name}さんには送りません`); }, x => { t.checked = !t.checked; toast(x.message); }).then(() => { t.disabled = false; }); }
+  if (t.dataset.c === 'notify') { t.disabled = true; call('admin.notify', { memberId: t.dataset.id, on: t.checked }).then(() => { const m = S.admin.members.find(x => x.id === t.dataset.id); m.notify = t.checked; render(); toast(t.checked ? `${m.name}さんに届くようにしました` : `${m.name}さんには送りません`); }, x => { t.checked = !t.checked; toast(x.message); }).then(() => { t.disabled = false; }); }
 });
 // 横スワイプで下のメニューを切り替える(画面の端は、LINEの「戻る」と重なるので使わない)
 let sw = null;
