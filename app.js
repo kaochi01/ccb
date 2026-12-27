@@ -129,6 +129,8 @@ function dayMark(list) {
   return [k, MY[k][1], MY[k][0]];
 }
 const mk = (c, ic) => `<span class="mk ${c}">${ic ? icon(ic) : ''}</span>`;
+/** 満員(申し込むとキャンセル待ちになる)。中止と終わった練習は含めない */
+const isFull = p => live(p) && !p.room;
 function calHtml(y, m) {
   const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate(), inMonth = S.practices.filter(p => p.date.startsWith(S.ym));
   let g = [...WD].map((w, i) => `<span class="${wcls(i)}">${w}</span>`).join('') + '<div class="day"></div>'.repeat(first);
@@ -136,12 +138,12 @@ function calHtml(y, m) {
     const ds = `${S.ym}-${String(d).padStart(2, '0')}`, l = inMonth.filter(p => p.date === ds), c = `day ${ds < today() ? 'past' : ''} ${ds === today() ? 'today' : ''}`;
     if (l.length) {
       const k = dayMark(l);
-      g += `<button class="${c} has" data-a="day" data-d="${ds}" aria-label="${md(ds)} ${l.map(p => esc(place(p))).join('、')} ${k[2]}"><em>${d}</em>${mk(k[0], k[1])}${l.slice(0, 2).map(p => `<small class="sc ${p.phase === 'cancelled' ? 'off' : p.event ? 'ev' : slotCls(p.start)}">${esc(p.short)}</small>`).join('')}${l.length > 2 ? `<small>他${l.length - 2}</small>` : ''}</button>`;
+      g += `<button class="${c} has" data-a="day" data-d="${ds}" aria-label="${md(ds)} ${l.map(p => esc(place(p)) + (isFull(p) ? '(満員)' : '')).join('、')} ${k[2]}"><em>${d}</em>${mk(k[0], k[1])}${l.slice(0, 2).map(p => `<small class="sc ${p.phase === 'cancelled' ? 'off' : p.event ? 'ev' : slotCls(p.start)} ${isFull(p) ? 'full_' : ''}">${esc(p.short)}</small>`).join('')}${l.length > 2 ? `<small>他${l.length - 2}</small>` : ''}</button>`;
     } else g += `<div class="${c}"><em>${d}</em></div>`;
   }
   g += '<div class="day"></div>'.repeat((7 - ((first + days) % 7)) % 7);
   return `<div class="cal" id="cal"><div class="mon"><button class="ib" data-a="month" data-n="-1" aria-label="前の月">${icon('left')}</button><h2>${y}年 <span class="num">${m}</span>月</h2><button class="ib" data-a="month" data-n="1" aria-label="次の月">${icon('right')}</button></div>
-    <div class="grid">${g}</div><div class="legend"><span>${mk('confirmed', 'check')}参加</span><span>${mk('waiting', 'clock')}待ち</span><span>${mk('none')}未参加</span><span>${mk('cancelled', 'x')}中止</span></div><div class="legend two_"><span><i class="tc am"></i>朝</span><span><i class="tc pm"></i>昼</span><span><i class="tc nt"></i>夜</span><span><i class="tc ev"></i>大会</span></div></div>`;
+    <div class="grid">${g}</div><div class="legend"><span>${mk('confirmed', 'check')}参加</span><span>${mk('waiting', 'clock')}待ち</span><span>${mk('none')}未参加</span><span>${mk('cancelled', 'x')}中止</span></div><div class="legend two_"><span><i class="tc am"></i>朝</span><span><i class="tc pm"></i>昼</span><span><i class="tc nt"></i>夜</span><span><i class="tc ev"></i>大会</span><span><i class="tc full_"></i>満員</span></div></div>`;
 }
 const planHtml = p => `<button class="plan one" data-a="detail" data-id="${p.id}"><span>${evb(p)}<b class="pl">${esc(place(p))}</b>${when(p)}<span class="tags">${p.phase === 'cancelled' ? phaseTag(p) : myTag(p, true) + heldTag(p)}</span></span>${icon('right')}</button>`;
 
@@ -157,7 +159,7 @@ function viewHelp() {
     ${q('当日のキャンセル', ['練習の日の0時からは「当日キャンセル」になります。', S.sameDayLimit > 0 ? `連絡なしの欠席と合わせて${per}で${S.sameDayLimit}回になると、しばらくは当日に空きがあるときだけ参加できます。期間が過ぎると、自動で元に戻ります。` : '', '急病など、ご事情があるときは管理者に伝えてください。'])}
     ${S.guestMax ? q('友だちを連れてくる(ゲスト)', ['練習を開き、参加者の下の<b>「ゲストを申請する」</b>を押します。', '管理者が承認すると、参加になります。満員のときはキャンセル待ちに入ります。', `1回の練習につき、1人${S.guestMax}名までです。`]) : ''}
     ${q('メールで知らせを受け取る', ['「マイページ」でメールアドレスを登録します。', 'キャンセルが出て順番が来たときや、参加予定の練習が中止になったときに届きます。', '確認のメールが届かないときは、迷惑メールの中を見てください。'])}
-    ${q('色の見分け方', ['時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', '<i class="tc ev"></i> の「大会」は、大会の日です。参加費がいつもと違うことがあります。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
+    ${q('色の見分け方', ['時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', 'カレンダーの学校名が<b>黄色い枠</b>で囲まれていたら満員です。申し込むとキャンセル待ちになります。', '<i class="tc ev"></i> の「大会」は、大会の日です。参加費がいつもと違うことがあります。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
     ${S.me.admin ? `<h2 class="h">管理者の使い方</h2>
     ${q('練習をまとめて作る', ['「管理」→「練習」→<b>「練習を作成」</b>を押します。', '学校、時間、参加費を選び、カレンダーで日にちを押します。何日でも選べます。', '別の学校や時間の日は、上で選び直してから続けて押します。', '募集開始の日時を入れて、「まとめて作成」を押します。'])}
     ${q('キャンセルが出たとき', ['次の人への案内は、アプリが自動でします。', '急ぐときは、赤い帯を押して「連絡する」からLINEを送ってください。', '電話などで返事をもらったら、「代わりに参加」「代わりに断る」を押します。'])}

@@ -264,3 +264,8 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 @media(max-width:350px){.tc{font-size:20px}.pr h3{font-size:26px}.br.b2{grid-template-columns:56px auto 74px auto}.br .chk{grid-column:1/-1}.feein{grid-template-columns:96px auto}.feein .chk{grid-column:1/-1}.cal .day small{font-size:12px}}
 .summ .when>b{font-size:22px!important}.summ .tc,.bf .tc{font-size:21px}.bf .when>b{font-size:20px!important}.when{column-gap:10px}
 .sc{white-space:normal;word-break:break-all;max-height:2.8em;line-height:1.25!important;padding:2px 1px}
+
+/* 満員 = 黄色い枠(キャンセル待ちの色)。どの時間帯の色の上でも見えるよう、間に白を挟む */
+.sc.full_{width:calc(100% - 8px);margin:4px auto 3px;box-shadow:0 0 0 1.5px #fff,0 0 0 4.5px #F2B200}
+.legend .tc.full_{width:20px;height:12px;margin:0 3px;background:#fff;box-shadow:0 0 0 3.500px #F2B200;vertical-align:0}.legend.two_{gap:6px 10px}
+.sc{text-wrap:balance}
