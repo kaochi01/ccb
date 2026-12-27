@@ -374,3 +374,13 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 /* 2.0: 時間は色を付けず、太い字だけ */
 .tc{background:none!important;color:inherit!important;padding:0!important;border:0!important;box-shadow:none!important;border-radius:0;font-weight:700}
 .when,.wf{align-items:baseline!important}.tc{line-height:1.3}.next .tc{font-size:21px}.pr.off .tc,.pr.off .wf{color:#6C7672!important}
+
+/* 2.1: 日にちは全部同じ細めの字。赤丸は学校名に触れない */
+.cal .day,.cal .day.has{font-weight:500}.cal .day em{height:28px;line-height:28px}
+.cal .day.today em{width:28px;height:28px;line-height:28px;margin:0;font-size:18px;letter-spacing:-.02em}.cal .day{padding-top:4px;gap:4px}
+
+/* 2.2: 使い方。だれ向けかを帯で分ける */
+.hs{padding:0 20px 24px}.hb_{display:flex;align-items:center;gap:14px;margin:0 -20px 4px;padding:14px 20px}.hb_ svg.i{width:32px;height:32px;flex:none}.hb_ h2{margin:0;font-size:22px;line-height:1.35}.hb_ p{font-size:16px;line-height:1.4}
+.hs.all .hb_{background:#E3F2E9;color:var(--court)}.hs.stf_ .hb_{background:#FFE59A;color:#3A2600}.hs.adm_ .hb_{background:var(--court);color:#fff}.hs.stf_,.hs.adm_{margin-top:16px}
+.can h3{font-size:18px;color:var(--court);margin:14px 0 2px}.can ul{margin:0;padding:0 0 6px;list-style:none}.can li{position:relative;padding:5px 0 5px 20px;font-size:18px;line-height:1.55}.can li:before{content:"";position:absolute;left:4px;top:17px;width:7px;height:7px;border-radius:50%;background:var(--court-2)}
+.can.qa li{margin-top:0;padding-left:20px}
