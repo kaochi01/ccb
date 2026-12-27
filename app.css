@@ -360,14 +360,13 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 .legend{flex-wrap:nowrap;gap:4px;padding:12px 2px 0;font-size:14px;white-space:nowrap}.legend>span{gap:4px}.lk{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
 .cl{display:grid;grid-template-columns:42px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.cl .tag{margin-left:8px}.cl p{overflow-wrap:anywhere}
 
-/* 1.8: カレンダーを低く。自分に関係のある日だけ背景に色 */
-.cal .day{min-height:58px;padding:5px 1px 6px;gap:3px}
-.day.c-confirmed,.sw.c-confirmed{background:#BFE5CF}.day.c-waiting,.day.c-offered,.sw.c-waiting{background:#FFE59A}.day.c-confirmed,.day.c-waiting,.day.c-offered{border-radius:8px}
-.day.past.c-confirmed,.day.past.c-waiting,.day.past.c-offered{color:#5C6E64}.day.c-cancelled{color:#7A8680}
-.cal .day .sc{background:#1E2F63;color:#fff;white-space:nowrap;padding:3px 0;font-size:12px;line-height:1.25;letter-spacing:-.05em}
-.cal .day .sc.ev{background:#6A3FA3}.cal .day .sc.off{background:#DDE1DF;color:#5E6863}
-.cal .day .sc.full_{width:calc(100% - 5px);margin:1px auto 2px;font-size:11px;line-height:1.36;letter-spacing:-.06em;box-shadow:0 0 0 3px #F2B200}
+/* 1.9: カレンダー。自分の予定だけ色の付いた四角、ほかは文字だけ */
+.cal .day{min-height:58px;padding:5px 1px 6px;gap:3px;font-weight:600}.cal .day.past{color:var(--ink)}
+.cal .day.today em{width:32px;height:32px;line-height:32px;margin:-2px 0 -3px;padding:0;border-radius:50%;background:#DC3B34;color:#fff;text-align:center}
+.cal .day .sc{background:none;color:#22332B;opacity:1;white-space:nowrap;padding:3px 0;border-radius:9px;font-size:12px;line-height:1.25;letter-spacing:-.05em}
+.cal .day .sc.jn{background:#0B6B45;color:#fff}.cal .day .sc.wt{background:#FFD864;color:#3A2600}.cal .day .sc.full_{color:#A85200;width:100%;margin:0;box-shadow:none}.cal .day .sc.ev{color:#6A3FA3}.cal .day .sc.off{color:#6F7B75;font-weight:500}
 .cal .day .sc.long{white-space:normal}
-.legend{justify-content:center;gap:24px}.sw{display:inline-block;width:24px;height:18px;border-radius:5px;vertical-align:-3px}.legend>span{gap:6px}.sw.evs{background:#6A3FA3}.sw.full_{width:20px;height:13px;margin:0 4px;background:#fff;box-shadow:0 0 0 3px #F2B200;vertical-align:-1px}
-@media(max-width:350px){.cal .day .sc{font-size:11px;letter-spacing:-.09em}.cal .day .sc.full_{font-size:10px}.legend{gap:14px}}
-@media(max-width:350px){.cal .day .sc.full_{font-size:10px;letter-spacing:-.13em}}
+.legend{justify-content:center;gap:24px}.legend>span{gap:6px}.sw{display:inline-block;width:24px;height:18px;border-radius:9px;vertical-align:-3px}.sw.jn{background:#0B6B45}.sw.wt{background:#FFD864}.lf{color:#A85200}.legend .lf{font-weight:700}.lv{color:#6A3FA3}
+@media(max-width:350px){.cal .day .sc{font-size:11px;letter-spacing:-.09em}.legend{gap:14px}}
+/* 閉じるボタンを大きく */
+.sheet>header .ib[data-a=close]{flex:none;width:56px;height:56px;margin:-4px -8px -4px 0;border-radius:50%;background:var(--mist);display:grid;place-items:center}.sheet>header .ib[data-a=close] svg.i{width:36px;height:36px;stroke-width:2.6}
