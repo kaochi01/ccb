@@ -28,7 +28,7 @@
 
   /** LINEの確認(1時間で切れる)を取り直す */
   function relogin() {
-    if (!liff.isInClient()) { liff.logout(); liff.login({ redirectUri: here() }); return new Promise(() => {}); }
+    if (!liff.isInClient()) { liff.logout(); throw fail('WEB', 'ログインの期限が切れました。もう一度開いて、LINEでログインしてください。'); }
     let last = 0;
     try { last = +sessionStorage.getItem('ccb.reopen') || 0; sessionStorage.setItem('ccb.reopen', Date.now()); } catch (e) { last = Date.now(); }
     if (Date.now() - last < 60000) throw fail('RELOGIN', 'ログインし直せませんでした。この画面を閉じて、LINEからもう一度開いてください。');
@@ -37,7 +37,7 @@
   }
   async function login() {
     await init();
-    if (!liff.isLoggedIn()) { liff.login({ redirectUri: here() }); return new Promise(() => {}); }
+    if (!liff.isLoggedIn()) throw fail('WEB', 'LINEでログインしてください。'); // LINEの外で開いたとき。ボタンを押してもらってからログインする
     const d = liff.getDecodedIDToken();
     if (!d || d.exp * 1000 < Date.now() + 10000) return relogin();
     const r = await post({ action: 'login', idToken: liff.getIDToken() });
@@ -59,6 +59,7 @@
     /** 覚えているログインがあれば、LINEの確認を待たずに使い始める */
     resume() { const old = read(), s = info(old); if (s.exp < Date.now() + 60000) return ''; token = old; setTimeout(renew, 0); return s.uid; },
     uid: () => info(token).uid,
+    async webLogin() { await init(); liff.login({ redirectUri: here() }); return new Promise(() => {}); },
     async start() {
       if (!/^https:\/\/script\.google\.com\//.test(C.API_URL)) throw fail('SETUP', 'config.js の設定がまだ終わっていません。');
       const old = read();

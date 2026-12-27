@@ -330,3 +330,18 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 .dn em{display:block;font-style:normal;font-size:17px;font-weight:700}.dn em.lt_{color:#7A4B00}.dn em.ab{color:var(--bad)}.note.abs{background:#fff;box-shadow:inset 0 0 0 2px var(--bad);color:var(--ink);margin:6px 0 12px}.note.abs b{color:var(--bad)}.rw>.ab{grid-column:1/-1;color:var(--bad);font-weight:700;font-size:19px}
 .lh{margin-top:12px}
 .rh h3{white-space:nowrap;margin:0}.rh .lt{width:auto;padding:0 14px;background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1.5px #A9BDB1;text-decoration:none;font-size:17px;color:var(--ink)}.bf+p{margin-top:14px}
+
+/* 1.3: 受付をたたむ・遅刻・ホーム画面 */
+.fold.rh{margin:0;min-height:52px}.fold.rh span{display:flex;align-items:center;gap:4px;font-size:17px;color:var(--sub);font-weight:400}#rcp.shut .fold.rh{padding:4px 0}
+.fg .late .av{box-shadow:0 0 0 2px #fff,0 0 0 6px #F2B200}.fg small.lt_{font-size:14px;padding:1px 8px;margin-top:5px;letter-spacing:0}
+.hm{margin:0;padding:0;counter-reset:h;list-style:none}.hm li{counter-increment:h;position:relative;padding:14px 0 14px 52px;font-size:21px;line-height:1.6;border-bottom:1px solid var(--line)}.hm li:before{content:counter(h);position:absolute;left:0;top:14px;width:36px;height:36px;border-radius:50%;background:var(--court);color:#fff;text-align:center;line-height:36px;font-weight:700}.shr{width:28px;height:28px;vertical-align:-6px;color:#0A6CDB}
+.sheet>header{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px}
+
+/* 1.4: 詳細を軽く・遅れます */
+.summ .tags{margin-top:12px}.summ .goal{margin-top:12px}.h small{font-size:17px;font-weight:400;color:var(--sub);margin-left:12px}
+.fg .me_ .av,.fg .me_.late .av{box-shadow:none}.fg .late .av,.fg .me_.late .av{box-shadow:0 0 0 2px #fff,0 0 0 5px #F2B200}
+.fa em.lt_{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:#F2B200;color:#3A2600;font-style:normal;font-weight:700;font-size:12px;line-height:18px;padding:0 5px;border-radius:9px;white-space:nowrap;box-shadow:0 0 0 1.5px #fff}
+.lb{margin-top:16px;background:#FFF7E0;border-radius:12px;padding:12px 16px}.lb>b{font-size:17px}.lb p{margin-top:4px;overflow-wrap:anywhere}.lb p span{font-weight:700;margin-right:12px}
+.fold.rh .tri{font-size:17px;color:var(--court);transition:transform .15s}.fold.rh[aria-expanded=true] .tri{transform:rotate(180deg)}
+.turn svg.i{animation:turn_ .8s linear infinite}@keyframes turn_{to{transform:rotate(360deg)}}
+.fa em.lt_{bottom:-2px}.summ .goal{display:flex;flex-wrap:wrap;gap:0 12px}
