@@ -19,6 +19,8 @@ const PATHS = {
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const COURT = '<svg class="court" viewBox="0 0 220 300" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M10 10h200v280H10zM25 10v280M195 10v280M10 28h200M10 272h200M10 104h200M10 196h200M110 10v94M110 196v94"/><path d="M2 150h216" stroke-dasharray="4 4"/></svg>';
+/** gas/01_Schema.gs の APP_VERSION と必ずそろえる */
+const VERSION = '1.0', UPDATED = '2026年12月27日';
 const WD = '日月火水木金土';
 const wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const wcls = n => (n === 0 ? 'sun' : n === 6 ? 'sat' : '');
@@ -35,7 +37,7 @@ const hm = s => (s.slice(0, 10) === today() ? '今日 ' : mdw(s.slice(0, 10)) + 
 const RULE = r => `しばらくは、<b>当日に空きがあるとき</b>にご参加いただけます。<br>${md(r.until)}に自動で元に戻ります。`;
 const MSTAT = { active: '利用中', pending: '申請中', suspended: '利用停止中', rejected: '承認なし', left: '退会' };
 
-const S = { me: null, tab: 'list', now: '', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, rule: {}, later: new Set(), extra: {}, st: { mode: 'today', ym: '', filter: 'all' } };
+const S = { me: null, tab: 'list', now: '', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, rule: {}, later: new Set(), extra: {}, sync: '', old: {}, del: new Set(), st: { mode: 'today', ym: '', filter: 'all', months: {} } };
 const today = () => S.now.slice(0, 10);
 
 const ms = s => Date.parse(s.slice(0, 16).replace(' ', 'T') + ':' + (s.slice(17, 19) || '00') + '+09:00');
@@ -57,10 +59,12 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 
 /* ---------- 部品 ---------- */
 const tag = (cls, label, ic) => `<span class="tag ${cls}">${ic ? icon(ic) : ''}${label}</span>`;
-const phaseTag = p => tag(p.phase === 'open' ? 'open_' : p.phase === 'cancelled' ? 'off' : '', p.phase === 'open' && !p.room ? '満員・待ち受付中' : p.lack ? '中止(人数不足)' : PHASE[p.phase], p.phase === 'cancelled' ? 'x' : '');
+const phaseTag = p => tag(p.phase === 'open' ? (p.room ? 'open_' : 'max_') : p.phase === 'cancelled' ? 'off' : '', p.phase === 'open' && !p.room ? '満員' : p.lack ? '中止(人数不足)' : PHASE[p.phase], p.phase === 'cancelled' ? 'x' : '');
 const live = p => !['cancelled', 'ongoing', 'finished'].includes(p.phase);
 const heldTag = p => (p.phase === 'cancelled' || p.phase === 'finished' || p.decision === 'pending' ? '' : p.decision === 'held' ? tag('held', '開催決定') : '');
-const myTag = (p, always) => (p.my === 'none' && !always ? '' : tag(p.my, p.my === 'waiting' ? `キャンセル待ち ${p.myOrder}番目` : MY[p.my][0], MY[p.my][1]));
+const myTag = (p, always) => (p.my === 'none' && !always ? '' : tag(p.my, p.my === 'waiting' ? `あなたは待ち${p.myOrder}番目` : MY[p.my][0], MY[p.my][1]));
+const waitTag = p => (live(p) && p.waiting ? tag('waiting', `待ち${p.waiting}人`) : '');
+const parkTag = p => (p.parking === 'none' ? tag('park', '駐車場なし') : '');
 const dateBox = d => `<div class="date"><span class="m num">${+d.slice(5, 7)}月</span><span class="d num">${+d.slice(8, 10)}</span><span class="w ${wcls(wd(d))}">${WD[wd(d)]}</span></div>`;
 /** 時間帯は色で見分ける。朝=水色、昼=オレンジ、夜=紺 */
 const slotCls = s => (s < '11:30' ? 'am' : s < '17:00' ? 'pm' : 'nt');
@@ -74,8 +78,8 @@ function seats(p) {
   const cells = p.capacity <= 40 ? Array.from({ length: p.capacity }, (_, i) => `<i class="${i === me ? 'mine' : i < p.count ? 'on' : i < p.count + p.offered ? 'hold' : ''}"></i>`).join('')
     : `<i class="on" style="flex:${p.count}"></i><i style="flex:${p.capacity - p.count}"></i>`;
   const left = p.capacity - p.count - p.offered, need = p.min - p.count;
-  const goal = !live(p) || p.decision === 'held' ? '' : p.decision === 'short' ? 'キャンセル待ちの人の返事を待っています' : need > 0 ? `<b>あと${need}人で開催</b><span>締切まで ${countdown(p.decideAt)}</span>` : `開催に必要な${p.min}人に届いています`;
-  return `<div class="seats"><div class="bar" aria-hidden="true">${cells}</div><p><span><b class="num">${p.count}</b> / <span class="num">${p.capacity}</span>人</span><span>${left > 0 ? `あと${left}人` : p.waiting ? `満員・${p.waiting}人待ち` : '満員'}</span></p>${goal ? `<p class="goal ${live(p) && need > 0 ? 'need' : ''}">${goal}</p>` : ''}</div>`;
+  const goal = !live(p) || p.decision === 'held' ? '' : p.decision === 'short' ? 'キャンセル待ちの人の返事を待っています' : need > 0 ? `<b>あと${need}人で開催</b><span>締切まで ${countdown(p.decideAt)}</span>` : '人数がそろいました';
+  return `<div class="seats"><div class="bar" aria-hidden="true">${cells}</div><p><span>参加 <b class="num">${p.count}</b>人</span><span>${live(p) ? (left > 0 ? `あと${left}人入れます` : '') : `定員${p.capacity}人`}</span></p>${goal ? `<p class="goal ${live(p) && need > 0 ? 'need' : ''}">${goal}</p>` : ''}</div>`;
 }
 function actionBtn(p) {
   if (p.my === 'offered' && live(p)) return '';
@@ -91,7 +95,9 @@ function actionBtn(p) {
 }
 /** 繰り上げの案内。期限までに「参加する・しない」を選んでもらう */
 const offerBox = p => (live(p) ? p.offers : []).map(o => `<div class="offer"><b>席が空きました</b><p><b>${esc(place(p))}</b><br>${mdw(p.date)} ${p.start}〜${p.end}${o.guest ? `<br>ゲスト: ${esc(o.guest)}さんの分` : ''}</p><p class="due">返事の期限 ${hm(o.until)}</p><div class="two"><button class="btn" data-a="answer" data-w="${o.waitId}" data-yes="1">参加する</button><button class="btn line" data-a="askDecline" data-w="${o.waitId}" data-id="${p.id}">参加しない</button></div></div>`).join('');
-const names = (l, q) => `<ul class="names">${l.map((x, i) => `<li class="${x.me ? 'me_' : ''}">${q ? `<span class="num">${i + 1}</span>` : ''}${avatar(x, 1)}<span>${esc(x.name)}</span>${x.guest ? '<small>ゲスト</small>' : ''}${x.offered ? '<small>返事待ち</small>' : ''}</li>`).join('')}</ul>`;
+/** LINEのイベントと同じように、アイコンと名前を並べる。q=キャンセル待ち(1番の人から番号つき) */
+const names = (l, q) => `<ul class="fg">${l.map((x, i) => `<li class="${x.me ? 'me_' : ''}"><span class="fa">${avatar(x)}${q ? `<i class="num">${i + 1}</i>` : ''}</span><span class="fn">${esc(x.name)}</span>${x.guest ? '<small>ゲスト</small>' : ''}${x.offered ? '<small>返事待ち</small>' : ''}</li>`).join('')}</ul>`;
+const faces = p => `<span class="faces">${p.people.slice(0, 5).map(x => avatar(x, 1)).join('')}<b class="num">${p.count}</b>人</span>`;
 /** LINEのトークを選んで送る。公式アカウントの通数は使わない */
 const appUrl = () => { const c = window.CCB_CONFIG || {}; return /^[\w-]{8,}$/.test(c.LIFF_ID || '') ? '\nhttps://liff.line.me/' + c.LIFF_ID : ''; };
 const share = (label, text, cls = 'line', ready) => `<a class="btn ${cls}" href="https://line.me/R/share?text=${encodeURIComponent(text + (ready ? '' : appUrl()))}" target="_blank" rel="noopener">${icon('share')}${label}</a>`;
@@ -112,16 +118,15 @@ function viewList() {
   if (!S.practices) return loading;
   const up = S.practices.filter(p => p.phase !== 'finished' && p.date >= today()), nx = up.find(p => p.my === 'confirmed' && p.phase !== 'cancelled');
   const [y, m] = S.ym.split('-').map(Number), plan = up.filter(p => p.date.startsWith(S.ym)), nextYm = addMonth(S.ym, 1), later = up.filter(p => p.date.startsWith(nextYm)).length;
-  return `<header class="hero">${COURT}<div class="brand"><span>${esc(S.me.circle)} 練習募集</span><span class="hb">${bellBtn()}<button data-a="reload" aria-label="最新の情報に更新">${icon('reload')}</button></span></div>
-    <h1>次の参加予定</h1>${nx ? `<button class="next" data-a="detail" data-id="${nx.id}"><b>${esc(place(nx))}</b>${when(nx)}</button>` : '<div class="next none"><b>まだありません</b></div>'}</header>${todoBar()}${S.practices.map(offerBox).join('')}${up.filter(p => p.phase === 'cancelled' && p.my === 'confirmed').map(p => `<button class="offer off" data-a="detail" data-id="${p.id}"><b>中止になりました</b><p><b>${esc(place(p))}</b><br>${mdw(p.date)} ${p.start}〜${p.end}${p.reason ? `<br>${esc(p.reason)}` : ''}</p></button>`).join('')}
+  return `<header class="hero">${COURT}<div class="brand"><span>${esc(S.me.circle)} 練習募集</span><span class="hb">${syncTag()}${bellBtn()}<button data-a="reload" aria-label="最新の情報に更新">${icon('reload')}</button></span></div>
+    <h1>次の参加予定</h1>${nx ? `<button class="next" data-a="detail" data-id="${nx.id}"><b>${esc(place(nx))}</b>${when(nx)}</button>` : '<div class="next none"><b>まだありません</b></div>'}</header>${todoBar()}${deskBar()}${S.practices.map(offerBox).join('')}${up.filter(p => p.phase === 'cancelled' && p.my === 'confirmed').map(p => `<button class="offer off" data-a="detail" data-id="${p.id}"><b>中止になりました</b><p><b>${esc(place(p))}</b><br>${mdw(p.date)} ${p.start}〜${p.end}${p.reason ? `<br>${esc(p.reason)}` : ''}</p></button>`).join('')}
     ${S.rule.limited ? `<div class="sec"><p class="note" style="margin:0">${RULE(S.rule)}</p></div>` : ''}${calHtml(y, m)}
     <section class="sec"><h2>${m}月の練習</h2>${plan.length ? `<ul>${plan.map(rowHtml).join('')}</ul>` : empty('cal', S.ym < today().slice(0, 7) ? 'この月の練習はすべて終了しました。<br>日にちを押すと、内容を見られます。' : 'この月の練習はまだありません。')}
     ${later ? `<div class="stack"><button class="btn line" data-a="month" data-n="1" data-top="1">${+nextYm.slice(5)}月の練習を見る(${later}件)</button></div>` : ''}</section>`;
 }
 function rowHtml(p) {
-  const off = p.phase === 'cancelled';
-  return `<li class="pr ${p.event ? 'ev' : ''} ${off ? 'off' : ''}" id="pr-${p.id}">${evb(p)}<button class="open" data-a="detail" data-id="${p.id}"><h3>${esc(place(p))}</h3>${when(p)}${titled(p) ? `<span class="v">${esc(titled(p))}</span>` : ''}<span class="tags">${phaseTag(p)}${heldTag(p)}${off ? '' : myTag(p)}</span></button>
-    ${off ? (p.reason && !p.lack ? `<p class="sub">理由: ${esc(p.reason)}</p>` : '') : seats(p)}<button class="more" data-a="detail" data-id="${p.id}">参加者・地図を見る${icon('right')}</button><div class="act">${actionBtn(p)}</div></li>`;
+  const off = p.phase === 'cancelled', need = p.min - p.count, short = live(p) && p.decision !== 'held' && need > 0;
+  return `<li class="pr ${p.event ? 'ev' : ''} ${off ? 'off' : ''}" id="pr-${p.id}"><button class="rw" data-a="detail" data-id="${p.id}">${dateBox(p.date)}<span class="rb">${evb(p)}<b class="pl">${esc(place(p))}</b><span class="wf">${chip(p.start + '〜' + p.end)}<span>${p.fee ? `<b class="num">${Number(p.fee).toLocaleString()}</b>円` : '無料'}</span></span>${titled(p) ? `<span class="v">${esc(titled(p))}</span>` : ''}${off ? '' : faces(p)}<span class="tags">${off ? '' : myTag(p)}${phaseTag(p)}${heldTag(p)}${waitTag(p)}${parkTag(p)}</span>${short ? `<span class="need">${p.decision === 'short' ? 'キャンセル待ちの人の返事を待っています' : `<b>あと${need}人で開催</b><br>締切まで ${countdown(p.decideAt)}`}</span>` : ''}</span></button></li>`;
 }
 function dayMark(list) {
   const live = list.filter(p => p.phase !== 'cancelled');
@@ -152,14 +157,15 @@ const planHtml = p => `<button class="plan one" data-a="detail" data-id="${p.id}
 /** 運営スタッフには下のメニュー、管理者には「管理」から開く画面として、同じものを出す */
 const viewStaff = () => `<header class="head"><h1>運営</h1><button class="ib" data-a="stReload" aria-label="最新の情報に更新">${icon('reload')}</button></header>
   <div class="seg" role="tablist">${[['today', '今日の受付'], ['cancels', 'キャンセル一覧']].map(([k, l]) => `<button role="tab" aria-selected="${S.st.mode === k}" data-a="stMode" data-k="${k}">${l}</button>`).join('')}</div><section class="sec"><div id="stf">${loading}</div></section>`;
-async function loadStaff(force) {
-  const st = S.st, mode = st.mode;
+/** 前に読んだ内容をすぐ出し、裏で最新に入れ替える */
+async function loadStaff() {
+  const st = S.st, mode = st.mode, ym = st.ym = st.ym || today().slice(0, 7);
   drawStaff();
-  if (mode === 'today' ? st.today && !force : st.cancels && st.cancels.ym === st.ym && !force) return;
   try {
-    if (mode === 'today') { await flushMarks(); st.today = await call('staff.today'); } else { const ym = st.ym = st.ym || today().slice(0, 7), d = await call('staff.cancels', { ym }); if (st.ym === ym) st.cancels = d; }
-  } catch (e) { const b = $('#stf'); if (b) b.innerHTML = `<p class="note bad">${esc(e.message)}</p><div class="stack"><button class="btn line" data-a="stReload">もう一度読み込む</button></div>`; return; }
-  drawStaff();
+    if (mode === 'today') { await flushMarks(); const n = markNo, d = await call('staff.today'); if (n === markNo) st.today = d; }
+    else { const d = await call('staff.cancels', { ym }); st.months[ym] = d; if (st.ym === ym) st.cancels = d; }
+  } catch (e) { const b = $('#stf'), has = mode === 'today' ? st.today : st.months[ym]; if (has) toast(e.message); else if (b) b.innerHTML = `<p class="note bad">${esc(e.message)}</p><div class="stack"><button class="btn line" data-a="stReload">もう一度読み込む</button></div>`; return; }
+  if (st.mode === mode) drawStaff();
 }
 function drawStaff() { const b = $('#stf'); if (b) b.innerHTML = S.st.mode === 'today' ? deskHtml() : cancelsHtml(); }
 function deskHtml() {
@@ -169,12 +175,12 @@ function deskHtml() {
     const l = p.entries, cash = l.filter(e => e.paid === 'cash'), yenOf = n => n.toLocaleString() + '円';
     return `<div class="desk"><div class="summ">${evb(p)}<b class="pl">${esc(place(p))}</b>${when(p)}</div>
       ${l.map(e => `<div class="dr"><div class="dn">${avatar(e, 1)}<b>${esc(e.name)}</b>${e.guest ? '<small>ゲスト</small>' : ''}</div>${d.checkin || d.pay ? `<div class="db ${d.checkin && d.pay ? '' : 'few'}">${d.checkin ? `<button class="tg" data-a="mark" data-e="${e.id}" data-f="arrived" aria-pressed="${e.arrived}">${e.arrived ? icon('check') : ''}来た</button>` : ''}${d.pay ? `<button class="tg cash" data-a="mark" data-e="${e.id}" data-f="cash" aria-pressed="${e.paid === 'cash'}">現金<small class="num">${e.paid === 'cash' ? e.amount.toLocaleString() : p.fee.toLocaleString()}円</small></button><button class="tg tick" data-a="mark" data-e="${e.id}" data-f="ticket" aria-pressed="${e.paid === 'ticket'}">チケット</button>` : ''}</div>` : ''}</div>`).join('') || '<p class="sub" style="padding:12px 0">参加者はいません。</p>'}
-      <dl class="sum">${d.checkin ? `<div><dt>来た人</dt><dd><b class="num">${l.filter(e => e.arrived).length}</b> / ${l.length}人</dd></div>` : `<div><dt>参加者</dt><dd><b class="num">${l.length}</b>人</dd></div>`}${d.pay ? `<div><dt>現金 ${cash.length}人</dt><dd><b class="num">${yenOf(cash.reduce((n, e) => n + e.amount, 0))}</b></dd></div><div><dt>チケット</dt><dd><b class="num">${l.filter(e => e.paid === 'ticket').length}</b>人</dd></div>` : ''}</dl>
+      <dl class="sum">${d.checkin ? `<div><dt>来た人</dt><dd>${l.length}人のうち <b class="num">${l.filter(e => e.arrived).length}</b>人</dd></div>` : `<div><dt>参加者</dt><dd><b class="num">${l.length}</b>人</dd></div>`}${d.pay ? `<div><dt>現金 ${cash.length}人</dt><dd><b class="num">${yenOf(cash.reduce((n, e) => n + e.amount, 0))}</b></dd></div><div><dt>チケット</dt><dd><b class="num">${l.filter(e => e.paid === 'ticket').length}</b>人</dd></div>` : ''}</dl>
       ${p.canAdd && p.others.length ? `<label class="f"><span>当日に来た人を追加<small>メンバーだけ。空きがあるとき</small></span><select id="wk-${p.id}"><option value="">選ぶ</option>${p.others.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label><div class="stack"><button class="btn line" data-a="walkIn" data-id="${p.id}">参加者に追加する</button></div>` : ''}</div>`;
   }).join('') + (d.checkin || d.pay ? '<p class="sub" id="mstat" role="status" style="margin-top:14px">押すと、自動で保存します。使わなくてもかまいません。</p>' : '');
 }
 /** 受付は続けて押すので、画面を先に変え、少し間が空いたらまとめて保存する */
-let marks = new Map(), markTimer, marking = Promise.resolve();
+let markNo = 0, marks = new Map(), markTimer, marking = Promise.resolve();
 const mstat = t => { const e = $('#mstat'); if (e) e.textContent = t; };
 function flushMarks() {
   clearTimeout(markTimer);
@@ -184,7 +190,7 @@ function flushMarks() {
   return marking;
 }
 function cancelsHtml() {
-  const st = S.st, d = st.cancels, [y, m] = (st.ym || today().slice(0, 7)).split('-').map(Number), adm = S.me.admin, F = [['all', '全部'], ['same_day', '当日'], ['noshow', '来なかった']];
+  const st = S.st, d = st.months[st.ym], [y, m] = (st.ym || today().slice(0, 7)).split('-').map(Number), adm = S.me.admin, F = [['all', '全部'], ['same_day', '当日'], ['noshow', '来なかった']];
   const top = `<div class="mon"><button class="ib" data-a="stMonth" data-n="-1" aria-label="前の月">${icon('left')}</button><h2>${y}年 <span class="num">${m}</span>月</h2><button class="ib" data-a="stMonth" data-n="1" aria-label="次の月">${icon('right')}</button></div>`;
   if (!d || d.ym !== st.ym) return top + loading;
   const l = d.list.filter(x => st.filter === 'all' || x.type === st.filter), period = d.days % 30 ? `${d.days}日` : `${d.days / 30}か月`;
@@ -210,7 +216,7 @@ function viewHelp() {
   if (!S.practices) return loading;
   const per = S.sameDayDays % 30 ? `${S.sameDayDays}日` : `${S.sameDayDays / 30}か月`, q = (t, l, open) => `<details class="qa" ${open ? 'open' : ''}><summary>${t}</summary><ol>${l.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ol></details>`;
   return `<header class="head"><h1>使い方</h1></header><section class="sec" style="padding-top:0">
-    ${q('練習に参加する', ['「練習」で、参加したい練習の<b>「参加する」</b>を押します。', '確認の画面で、もう一度「参加する」を押すと決まりです。', '学校名を押すと、参加する人の名前と地図を見られます。'], 1)}
+    ${q('練習に参加する', ['「練習」で、参加したい練習を押します。参加する人の名前と地図も見られます。', '下の<b>「参加する」</b>を押します。', '確認の画面で、もう一度「参加する」を押すと決まりです。'], 1)}
     ${q('参加をやめる', ['その練習の<b>「参加をキャンセルする」</b>を押します。', '待っている人がいるときは、LINEでも知らせてください。連絡文を送るボタンが出ます。', S.rejoinMinutes ? `一度やめると、${S.rejoinMinutes}分間は同じ練習に申し込めません。` : ''])}
     ${q('満員のとき(キャンセル待ち)', ['<b>「キャンセル待ちに登録」</b>を押すと、順番に並びます。', 'キャンセルが出ると、先頭の人から案内します。アプリを開くと、黄色い画面で大きく出ます。', `<b>「参加する」か「参加しない」</b>を選んでください。返事を待つのは、前日まで${S.offerHours}時間、当日${S.offerHoursSameDay}時間です。過ぎると次の人に回ります。`, 'メールを登録しておくと、順番が来たときに届きます。'])}
     ${q('人数が足りないとき', ['練習ごとに、最低人数があります。', `ふつうは<b>前日の${S.decideTime}</b>までに集まらないと、自動で中止になります。残り時間は練習の一覧に出ます。`, '中止になった練習は、灰色で「中止」と出ます。'])}
@@ -220,15 +226,16 @@ function viewHelp() {
     ${q('退会する', ['しばらく来られないだけなら、そのままで大丈夫です。', 'やめるときは、「マイページ」のいちばん下の「退会する」を押します。', 'LINEグループは、ご自分で退出してください。'])}
     ${q('色の見分け方', ['時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', 'カレンダーの学校名が<b>黄色い枠</b>で囲まれていたら満員です。申し込むとキャンセル待ちになります。', '<i class="tc ev"></i> の「大会」は、大会の日です。参加費がいつもと違うことがあります。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
     ${S.me.staff ? `<h2 class="h">運営スタッフの使い方</h2>
-    ${q('今日の受付をする', [S.me.admin ? '「管理」→「練習」→<b>「今日の受付」</b>を押します。' : '下の<b>「運営」</b>を押します。練習の日だけ、参加者が出ます。', '来た人の「来た」と、「現金」か「チケット」を押します。もう一度押すと取り消せます。', '自動で保存します。使わなくてもかまいません。', '急に来たメンバーは、空きがあれば下から追加できます。'])}
-    ${q('キャンセルした人を見る', ['「キャンセル一覧」で、月ごとに見られます。', '<b>理由や回数は、ほかの人に話さないでください。</b>体調や家の事情が書かれていることがあります。'])}` : ''}
+    ${q('今日の受付をする', ['練習の日は、「練習」の上に<b>「今日の受付」</b>が出ます。',  '来た人の「来た」と、「現金」か「チケット」を押します。もう一度押すと取り消せます。', '自動で保存します。使わなくてもかまいません。', '急に来たメンバーは、空きがあれば下から追加できます。'])}
+    ${q('キャンセルした人を見る', [S.me.admin ? '「管理」→「メンバー」→「キャンセル一覧」で、月ごとに見られます。' : '下の「運営」→「キャンセル一覧」で、月ごとに見られます。', '<b>理由や回数は、ほかの人に話さないでください。</b>体調や家の事情が書かれていることがあります。'])}` : ''}
     ${S.me.admin ? `<h2 class="h">管理者の使い方</h2>
     ${q('練習をまとめて作る', ['「管理」→「練習」→<b>「練習を作成」</b>を押します。', '学校、時間、参加費を選び、カレンダーで日にちを押します。何日でも選べます。', '別の学校や時間の日は、上で選び直してから続けて押します。', '募集開始の日時を入れて、「まとめて作成」を押します。', '「予定をLINEで送る」で、1か月分の予定をグループに送れます。'])}
     ${q('運営スタッフを決める', ['「管理」→「メンバー」→ その人 →<b>「運営スタッフにする」</b>を押します。', '受付と、キャンセル一覧(理由と回数を含む)を使えるようになります。メールアドレスは見えません。', '練習の作成、承認、「来なかった」の記録は、管理者だけができます。'])}
-    ${q('キャンセルが出たとき', ['次の人への案内は、アプリが自動でします。', 'お知らせは、上のベルの印からいつでも見返せます。', '急ぐときは、赤い帯を押して「連絡する」からLINEを送ってください。', '電話などで返事をもらったら、「代わりに参加」「代わりに断る」を押します。'])}
-    ${q('来なかった人を記録する', ['練習が始まってから、「管理」→ その練習を開きます。', '名前の横の<b>「来なかった」</b>を押します。もう一度押すと取り消せます。'])}
+    ${q('キャンセルが出たとき', ['次の人への案内は、アプリが自動でします。', 'お知らせは、上のベルの印からいつでも見返せます。送ったメールとLINEもそこで見られます。', '急ぐときは、赤い帯を押して「連絡する」からLINEを送ってください。', '電話などで返事をもらったら、「代わりに参加」「代わりに断る」を押します。'])}
+    ${q('人数が足りなくても開催する・中止にする', ['「練習」でその練習を開き、下の「管理者の操作」を使います。', '「人数に関わらず開催する」を押すと、自動で中止になりません。'])}
+    ${q('来なかった人を記録する', ['練習が始まってから、その練習を開き、下の「参加者を直す」を押します。終わった練習は、カレンダーの日にちから開けます。', '名前の横の<b>「来なかった」</b>を押します。もう一度押すと取り消せます。'])}
     ${q('当日参加のみにする・解除する', ['「管理」→「メンバー」→ その人を開きます。', '期間を選ぶと、終わりの日に自動で戻ります。途中でも解除できます。', '急病などの当日キャンセルは、記録の下で「回数に数えない」にできます。'])}
-    ${q('学校の順番や初期値を変える', ['「管理」→「会場」の矢印で、よく使う学校を上にできます。', '参加費、定員、時間のボタンなどは「管理」→「設定」で変えられます。'])}` : ''}</section>`;
+    ${q('学校の順番や初期値を変える', ['「管理」→「会場」の矢印で、よく使う学校を上にできます。', '参加費、定員、時間のボタンなどは「管理」→「設定」で変えられます。', '「会場」で「駐車場なし」に印を付けると、練習の一覧に出ます。'])}` : ''}${verHtml()}</section>`;
 }
 
 function viewMe() {
@@ -251,25 +258,22 @@ function viewAdmin() {
   return `<header class="head"><h1>管理画面</h1><span class="hb">${bellBtn()}<button class="ib" data-a="reload" aria-label="最新の情報に更新">${icon('reload')}</button></span></header><div class="seg" role="tablist">${seg}</div><section class="sec">${{ practice: aPractices, member: aMembers, venue: aVenues, setting: aSettings }[S.aTab](d)}</section>`;
 }
 function aPractices(d) {
-  const isPast = p => p.phase === 'finished' || p.date < today();
-  const l = d.practices.filter(p => isPast(p) === S.aPast); if (S.aPast) l.reverse();
   const gs = d.guests.map(g => `<div class="offer"><b>ゲスト申請: ${esc(g.name)}さん</b><p>${esc(g.practice)}<br>申請した人: ${esc(g.by)}さん${g.note ? `<br>${esc(g.note)}` : ''}</p>${g.full ? '<p class="due">満員のため、承認するとキャンセル待ちに入ります</p>' : ''}<div class="two"><button class="btn" data-a="guestOk" data-g="${g.id}">承認する</button><button class="btn line" data-a="askGuestNo" data-g="${g.id}" data-n="${esc(g.name)}">承認しない</button></div></div>`).join('');
   const os = d.inbox.offers.map(offerTodo).join('');
-  return `${os || gs ? `<div class="offers">${os}${gs}</div>` : ''}<div class="three_"><button class="btn line" data-a="stOpen" data-k="today">今日の受付</button><button class="btn line" data-a="stOpen" data-k="cancels">キャンセル一覧</button><button class="btn line wide" data-a="mOpen">${icon('share')}予定をLINEで送る</button></div><div class="bar2"><h2>${S.aPast ? '終了した練習' : 'これからの練習'}</h2><button class="btn s" data-a="bulk">${icon('plus')}練習を作成</button></div>
-    ${l.length ? l.map(p => `<button class="plan" data-a="aDetail" data-id="${p.id}">${dateBox(p.date)}<span>${evb(p)}<b class="pl">${esc(place(p))}</b>${chip(p.start + '〜' + p.end)}<span class="tags">${p.published ? phaseTag(p) + heldTag(p) : tag('', '非公開')}${p.waiting ? tag('waiting', `待ち ${p.waiting}人`) : ''}</span></span><span class="num" style="font-size:20px">${p.count}/${p.capacity}</span></button>`).join('') : empty('cal', S.aPast ? '終了した練習はありません。' : '「練習を作成」から最初の練習を登録してください。')}
-    <div class="stack"><button class="btn line" data-a="aPast">${S.aPast ? 'これからの練習を見る' : '終了した練習を見る'}</button></div>`;
+  return `${os || gs ? `<div class="offers">${os}${gs}</div>` : ''}<div class="stack" style="margin-top:0"><button class="btn xl" data-a="bulk">${icon('plus')}練習を作成</button><button class="btn line" data-a="mOpen">${icon('share')}予定をLINEで送る</button><button class="btn line" data-a="delOpen">練習をまとめて削除</button></div>
+    <p class="note">編集や中止、参加者の変更は、下のメニューの<b>「練習」</b>から、その練習を開いてください。終わった練習は、カレンダーの日にちを押すと開きます。</p>`;
 }
 function aMembers(d) {
-  const g = (st, title, none) => { const l = d.members.filter(m => m.status === st); if (!l.length && !none) return ''; return `<h2 style="font-size:18px;margin-top:${st === 'pending' ? 0 : 28}px">${title} <span class="num">${l.length}</span>人</h2>${l.length ? l.map(m => `<button class="plan" style="grid-template-columns:42px 1fr auto" data-a="mDetail" data-id="${m.id}">${avatar(m, 1)}<span><b>${esc(m.name)}${m.admin ? ' <span class="tag">管理者</span>' : m.staff ? ' <span class="tag">運営スタッフ</span>' : ''}</b><span class="sub">${st === 'pending' ? `${dt(m.appliedAt)} 申請` : m.rule.limited ? `当日参加のみ(${md(m.rule.until)}まで)` : `参加 ${m.joined}回`}</span></span>${icon('right')}</button>`).join('') : `<p class="sub" style="padding:8px 0">${none}</p>`}`; };
-  return g('pending', '承認待ち', '新しい申請はありません。') + g('active', '利用中', '') + g('suspended', '利用停止中', '') + g('rejected', '承認しなかった申請', '') + g('left', '退会した人', '');
+  const g = (st, title, none) => { const l = d.members.filter(m => m.status === st); if (!l.length && !none) return ''; return `<h2 style="font-size:18px;margin-top:${st === 'pending' ? 0 : 28}px">${title} <span class="num">${l.length}</span>人</h2>${l.length ? l.map(m => `<button class="plan" style="grid-template-columns:42px 1fr auto" data-a="mDetail" data-id="${m.id}">${avatar(m, 1)}<span><b>${esc(m.name)}${m.admin ? ' <span class="tag">管理者</span>' : m.staff ? ' <span class="tag">運営スタッフ</span>' : ''}</b><span class="sub">${st === 'pending' ? `${dt(m.appliedAt)} 申請` : m.rule.limited ? `当日参加のみ(${md(m.rule.until)}まで)` : `参加${m.count.joined}回　キャンセル${m.count.cancels}回${m.count.sameDay ? `(当日${m.count.sameDay}回)` : ''}`}</span></span>${icon('right')}</button>`).join('') : `<p class="sub" style="padding:8px 0">${none}</p>`}`; };
+  return `<div class="stack" style="margin:0 0 24px"><button class="btn line" data-a="stOpen" data-k="cancels">キャンセル一覧</button></div>` + g('pending', '承認待ち', '新しい申請はありません。') + g('active', '利用中', '') + g('suspended', '利用停止中', '') + g('rejected', '承認しなかった申請', '') + g('left', '退会した人', '');
 }
 function aVenues(d) {
-  return `<div class="bar2"><h2>登録済みの会場</h2><button class="btn s" data-a="editVenue">${icon('plus')}会場を追加</button></div>${d.venues.length ? `<p class="sub">よく使う学校を上にすると、練習を作るときも上に出ます。</p>` + d.venues.map((v, i) => `<div class="vr"><button class="plan" style="grid-template-columns:1fr" data-a="editVenue" data-id="${v.id}"><span><b class="pl">${esc(place(v))}</b><span class="sub">定員 ${v.capacity}人${v.address && v.address !== v.school ? '<br>' + esc(v.address) : ''}</span></span></button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="up" aria-label="${esc(place(v))}を上へ" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="down" aria-label="${esc(place(v))}を下へ" ${i < d.venues.length - 1 ? '' : 'disabled'}>${icon('down')}</button></div>`).join('') : empty('pin', '会場を登録すると、練習を作るときに選ぶだけで済みます。')}`;
+  return `<div class="bar2"><h2>登録済みの会場</h2><button class="btn s" data-a="editVenue">${icon('plus')}会場を追加</button></div>${d.venues.length ? `<p class="sub">よく使う学校を上にすると、練習を作るときも上に出ます。</p>` + d.venues.map((v, i) => `<div class="vr"><button class="plan" style="grid-template-columns:1fr" data-a="editVenue" data-id="${v.id}"><span><b class="pl">${esc(place(v))}</b><span class="sub">定員 ${v.capacity}人${v.noParking ? '　駐車場なし' : ''}${v.address && v.address !== v.school ? '<br>' + esc(v.address) : ''}</span></span></button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="up" aria-label="${esc(place(v))}を上へ" ${i ? '' : 'disabled'}>${icon('up')}</button><button class="ib" data-a="vMove" data-id="${v.id}" data-dir="down" aria-label="${esc(place(v))}を下へ" ${i < d.venues.length - 1 ? '' : 'disabled'}>${icon('down')}</button></div>`).join('') : empty('pin', '会場を登録すると、練習を作るときに選ぶだけで済みます。')}`;
 }
 
 function aSettings(d) {
   const s = d.settings, n = (k, l, u, lo, hi, h = '') => `<label class="set"><span>${l}${h ? `<small>${h}</small>` : ''}</span><span><input id="s-${k}" name="${k}" type="number" inputmode="numeric" min="${lo}" max="${hi}" required value="${esc(s[k])}">${u}</span></label>`;
-  const ST = { queued: '送信待ち', sending: '送信中', sent: '送信済み', failed: '送れませんでした', skipped: '上限のため未送信' }, admins = d.members.filter(m => m.admin);
+  const admins = d.members.filter(m => m.admin);
   return `<h2 class="h" style="margin-top:0">お知らせを受け取る管理者</h2><p class="sub">キャンセルや申請が、メールで届きます。開始${esc(s.lineHours)}時間前からはLINEにも届きます${d.lineReady ? '' : '(LINEはまだ準備中です)'}。</p>
     ${admins.map(m => `<label class="chk"><input type="checkbox" data-c="notify" data-id="${m.id}" id="nt-${m.id}" ${m.notify ? 'checked' : ''}><span>${esc(m.name)}${m.email ? '' : '<small class="warn_">メール未登録。本人のマイページで登録してください</small>'}</span></label>`).join('')}
     <form data-f="settings"><h2>時間のボタン</h2>${slotList().map((x, i) => `<div class="slot"><label><span class="vh">名前</span><input id="sl-n${i}" class="sn" value="${esc(x.n)}" maxlength="6" required></label><label><span class="vh">開始</span><input id="sl-s${i}" class="ss" type="time" value="${x.s}" required></label><label><span class="vh">終了</span><input id="sl-e${i}" class="se" type="time" value="${x.e}" required></label></div>`).join('')}
@@ -279,8 +283,10 @@ function aSettings(d) {
     <h2>受付</h2><label class="chk"><input id="s-useCheckin" type="checkbox" name="useCheckin" ${s.useCheckin === 'on' ? 'checked' : ''}>「来た」を使う</label><label class="chk"><input id="s-usePay" type="checkbox" name="usePay" ${s.usePay === 'on' ? 'checked' : ''}><span>支払いを使う<small>現金とチケット</small></span></label>
     <h2>LINE</h2>${n('lineHours', '管理者にLINEでも送る', '時間前', 0, 48, '練習の開始から数えて')}${n('notifyMonthlyMax', 'LINEの月の上限', '通', 1, 5000, '無料プランは月200通まで')}
     <p class="err" role="alert"></p><div class="stack"><button class="btn">設定を保存</button></div></form>
-    ${d.notices.length ? `<details class="rec"><summary>送ったお知らせ</summary><ul class="hist">${d.notices.map(x => `<li><span><b>${esc(x.type)}</b><span class="sub">${dt(x.at)} ${esc(x.error || x.body)}</span></span><span class="sub">${ST[x.status]}</span></li>`).join('')}</ul></details>` : ''}`;
+    ${verHtml()}`;
 }
+/** 画面(GitHub)とプログラム(Google)の版。片方だけ入れ替え忘れると、管理者に知らせる */
+const verHtml = () => `<p class="ver">バージョン ${VERSION}(${UPDATED} 更新)</p>${S.me.admin && S.practices && S.ver !== VERSION ? `<p class="note bad"><b>入れ替えがそろっていません</b><br>画面(GitHub)は ${VERSION}、プログラム(Google)は ${esc(S.ver || '古い版')}です。古いほうを入れ替えてください。</p>` : ''}`;
 const slotList = () => S.admin.settings.slots.split('|').map(x => { const [n, s, e] = x.split(','); return { n, s, e }; });
 
 /* ---------- 開いたら真っ先に見せる画面 ---------- */
@@ -292,8 +298,17 @@ function todoBar() {
   const un = x.alerts.length ? `<button class="todo un" data-a="alerts">${icon('bell')}<span><b>まだ見ていないお知らせ</b><br>${x.alerts.length}件。押すと見られます</span>${icon('right')}</button>` : '';
   return un + (l.length ? `<button class="todo" data-a="toAdmin">${icon('bell')}<span><b>管理者の対応待ちがあります</b><br>${l.join('、')}</span>${icon('right')}</button>` : '');
 }
+/** 今日の受付。練習の日だけ、管理者と運営スタッフに出す */
+const deskBar = () => (S.me.staff && S.practices.some(p => p.date === today() && p.phase !== 'cancelled') ? `<button class="todo desk_" data-a="stOpen" data-k="today">${icon('staff')}<span><b>今日の受付</b></span>${icon('right')}</button>` : '');
+const syncTag = () => (S.sync ? `<span class="sync" role="status">${S.sync}</span>` : '');
 /** 管理者だけに出す、お知らせの履歴を開くボタン */
 const bellBtn = () => (S.inbox ? `<button class="ib bell" data-a="alerts" aria-label="お知らせの履歴${S.inbox.alerts.length ? `、未確認${S.inbox.alerts.length}件` : ''}">${icon('bell')}${S.inbox.alerts.length ? `<span class="num">${S.inbox.alerts.length}</span>` : ''}</button>` : '');
+function alertsHtml() {
+  const k = S.ahTab || 'in', { alerts, sent } = S.ah, ST = { queued: '送信待ち', sending: '送信中', sent: '送信済み', failed: '送れませんでした', skipped: '上限のため未送信' };
+  return `<div class="seg" style="margin:0 0 10px" role="tablist">${[['in', '届いたお知らせ'], ['out', '送ったお知らせ']].map(([v, l]) => `<button role="tab" aria-selected="${k === v}" data-a="ahTab" data-k="${v}">${l}</button>`).join('')}</div><p class="sub">${k === 'in' ? '60日前までのお知らせです。' : 'アプリが送ったメールとLINEです。'}</p>${k === 'in'
+    ? alerts.map(a => `<div class="cx ${a.unread ? 'unr' : ''}"><div class="ch"><b class="nm">${esc(a.title)}</b>${a.unread ? tag('cancelled', '新着') : ''}</div><p class="memo">${esc(a.body)}</p><p class="sub">${dt(a.at)}</p>${a.practiceId ? `<button class="pn" data-a="detail" data-id="${a.practiceId}">この練習を見る</button>` : ''}</div>`).join('') || empty('bell', 'お知らせはまだありません。')
+    : sent.map(x => `<div class="cx"><div class="ch"><b>${esc(x.to)}さん</b>${tag(x.status === 'sent' ? 'held' : x.status === 'failed' || x.status === 'skipped' ? 'cancelled' : 'waiting', ST[x.status])}</div><p>${esc(x.title)}</p><p class="sub">${dt(x.at)} ${x.channel === 'line' ? 'LINE' : 'メール'}${x.error ? `<br>${esc(x.error)}` : ''}</p></div>`).join('') || empty('mail', '送ったお知らせはまだありません。')}`;
+}
 /** 繰り上げの案内(本人)と、新しいお知らせ(管理者)を画面いっぱいに出す。返事か「あとで」を選ぶまで消えない */
 function popup() {
   if (layer.innerHTML || !S.practices || S.me.status !== 'active') return;
@@ -388,23 +403,37 @@ const rule4 = p => (live(p) && p.decision === 'pending' && p.count < p.min ? `<p
 const brief = p => `<div class="note bf"><b class="pl">${esc(place(p))}</b>${when(p)}</div>`;
 /** 上から「どこ・いつ・いくら」→ 状況 → 人 → 連絡事項 → 地図。申し込みのボタンは下に固定 */
 function sheetDetail(p) {
+  S.pid = p.id;
   const off = p.phase === 'cancelled';
   openSheet(place(p), `<div class="summ ${off ? 'off' : ''}">${evb(p)}${when(p)}${titled(p) ? `<span class="v">${esc(titled(p))}</span>` : ''}</div>
-    <div class="box"><div class="tags">${phaseTag(p)}${heldTag(p)}${myTag(p, !off)}</div>${off ? `<p style="margin-top:8px">この練習は中止になりました。${p.reason ? `<br>理由: ${esc(p.reason)}` : ''}</p>` : seats(p) + rule4(p)}</div>${offerBox(p)}
-    ${off ? '' : `<h3 class="h">参加者 <span class="num">${p.people.length}</span>人</h3>${p.people.length ? names(p.people) : '<p class="sub">まだいません。最初の1人になりませんか?</p>'}
+    <div class="box"><div class="tags">${phaseTag(p)}${heldTag(p)}${waitTag(p)}${myTag(p, !off)}${parkTag(p)}</div>${off ? `<p style="margin-top:8px">この練習は中止になりました。${p.reason ? `<br>理由: ${esc(p.reason)}` : ''}</p>` : seats(p) + rule4(p)}</div>${offerBox(p)}
+    ${off ? '' : `<h3 class="h">参加 <span class="num">${p.people.length}</span></h3>${p.people.length ? names(p.people) : '<p class="sub">まだいません。最初の1人になりませんか?</p>'}
     ${p.myGuests.map(g => `<div class="man"><span><span class="sub">自分のゲスト</span><br><b>${esc(g.name)}</b></span><span class="ops">${tag(g.state === 'confirmed' ? 'confirmed' : 'waiting', GST[g.state])}${live(p) ? `<button class="ib" data-a="askGuestOff" data-g="${g.id}" data-n="${esc(g.name)}" data-id="${p.id}" aria-label="${esc(g.name)}さんを取り消す">${icon('x')}</button>` : ''}</span></div>`).join('')}
     ${p.phase === 'open' && !S.rule.limited && p.myGuests.length < S.guestMax ? `<button class="btn line s gb" data-a="guestForm" data-id="${p.id}">${icon('plus')}ゲストを申請する</button>` : ''}
-    ${p.queue.length ? `<h3 class="h">キャンセル待ち <span class="num">${p.queue.length}</span>人</h3>${names(p.queue, 1)}<p class="note warn">参加できなくなったときは、待っている人のために、LINEでも連絡してください。</p>` : ''}
-    ${p.left.length ? `<h3 class="h">不参加 <span class="num">${p.left.length}</span>人</h3><div class="dim">${names(p.left)}</div>` : ''}`}
-    ${memo(p)}<h3 class="h" id="map">地図</h3>${p.address && p.address !== p.school ? `<p class="sub">${esc(p.address)}</p>` : ''}${mapBox(p)}${live(p) ? `<div class="stack">${share('この練習をLINEで送る', `${head(p)}\n${p.room ? `あと${p.capacity - p.count - p.offered}人参加できます` : 'キャンセル待ちを受け付けています'}`)}</div>` : ''}`,
+    ${p.left.length ? `<h3 class="h">不参加 <span class="num">${p.left.length}</span></h3><div class="dim">${names(p.left)}</div>` : ''}
+    ${p.queue.length ? `<h3 class="h">キャンセル待ち <span class="num">${p.queue.length}</span></h3>${names(p.queue, 1)}<p class="note warn">参加できなくなったときは、待っている人のために、LINEでも連絡してください。</p>` : ''}`}
+    ${memo(p)}<h3 class="h" id="map">地図</h3>${p.address && p.address !== p.school ? `<p class="sub">${esc(p.address)}</p>` : ''}${mapBox(p)}${live(p) ? `<div class="stack">${share('この練習をLINEで送る', `${head(p)}\n${p.room ? `あと${p.capacity - p.count - p.offered}人参加できます` : 'キャンセル待ちを受け付けています'}`)}</div>` : ''}${S.me.admin ? admBox(p) : ''}`,
   { h: `<button class="ttl" data-a="toMap" aria-label="${esc(place(p))} 地図を見る">${esc(place(p))}${icon('pin')}</button>`, foot: actionBtn(p) });
 }
-async function sheetAdmin(id) {
-  const p = S.admin.practices.find(x => x.id === id); if (!p) return closeSheet();
-  S.pid = id;
-  openSheet(place(p), `<div class="summ ${p.phase === 'cancelled' ? 'off' : ''}">${evb(p)}${when(p)}</div><div class="tags">${p.published ? phaseTag(p) + heldTag(p) : tag('', '非公開')}</div>${seats(p)}${p.autoOff ? `<div class="offer"><b>人数不足で自動中止になりました</b><p>参加予定だった人へ知らせてください。開催に変えることもできます。</p><div class="stack">${share('LINEで中止を知らせる', `${head(p)}\nこの練習は中止になりました。\n理由: ${p.reason}`, '')}<button class="btn line" data-a="askHold">中止を取り消して開催する</button></div></div>` : live(p) && p.published && p.decision !== 'held' && p.count < p.min ? `<div class="offer"><b>あと${p.min - p.count}人で開催</b><p>${p.decision === 'short' ? 'キャンセル待ちの人の返事を待っています。届かなければ' : `${hm(p.decideAt)} までに集まらなければ、`}自動で中止になります。</p><button class="btn line" data-a="askHold">人数に関わらず開催する</button></div>` : ''}<div id="parts">${loading}</div>`);
-  try { S.parts = await call('admin.participants', { id }); if (S.pid === id) drawParts(p); }
-  catch (e) { if ($('#parts')) $('#parts').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; }
+/** みんなと同じ画面の下に、管理者だけに出す */
+function admBox(p) {
+  const off = p.phase === 'cancelled', began = ['ongoing', 'finished'].includes(p.phase);
+  return `<section class="admz"><h3>管理者の操作</h3>${p.autoOff ? `<div class="offer"><b>人数不足で自動中止になりました</b><p>参加予定だった人へ知らせてください。開催に変えることもできます。</p><div class="stack">${share('LINEで中止を知らせる', `${head(p)}\nこの練習は中止になりました。\n理由: ${p.reason}`, '')}<button class="btn line" data-a="askHold">中止を取り消して開催する</button></div></div>`
+    : live(p) && p.decision !== 'held' && p.count < p.min ? `<div class="offer"><b>あと${p.min - p.count}人で開催</b><p>${p.decision === 'short' ? 'キャンセル待ちの人の返事を待っています。足りなければ' : `${hm(p.decideAt)} までに集まらなければ、`}自動で中止になります。</p><button class="btn line" data-a="askHold">人数に関わらず開催する</button></div>` : ''}
+    <p class="err" role="alert"></p><div class="stack">${live(p) && p.decision === 'held' ? share('LINEで開催を知らせる', `${head(p)}\n開催が決まりました。参加${p.count}人`) : ''}${off ? '' : `<button class="btn line" data-a="editPractice" data-id="${p.id}">練習内容を編集</button>`}<button class="btn line" data-a="partsOpen">${off ? '参加していた人を見る' : began ? '参加者を直す・来なかった人' : '参加者を直す'}</button><div id="parts" hidden></div><div class="two">${off || p.phase === 'finished' ? '' : '<button class="btn lbad" data-a="askOff">中止にする</button>'}<button class="btn lbad" data-a="askDel">削除する</button></div></div></section>`;
+}
+const needAdmin = async () => { if (!S.admin) S.admin = await call('admin.load'); };
+async function openParts() {
+  const id = S.pid, [, d] = await Promise.all([needAdmin(), call('admin.participants', { id })]);
+  S.parts = d;
+  if (S.pid === id && $('#parts')) { $('#parts').hidden = false; drawParts(find(id)); }
+}
+/** 操作のあと、同じ練習を開き直す */
+async function sheetAdmin(id, parts) {
+  let p = find(id);
+  if (!p) p = S.extra[id] = await call('practice', { id });
+  sheetDetail(p);
+  if (parts) { await openParts(); $('.admz').scrollIntoView({ block: 'start' }); }
 }
 function drawParts(p) {
   const d = S.parts, box = $('#parts'); if (!box) return;
@@ -414,8 +443,7 @@ function drawParts(p) {
   box.innerHTML = `${began && on && d.confirmed.length ? '<p class="note">来なかった人がいたら印を付けてください。当日キャンセルと同じく数えます。</p>' : ''}<h3 style="margin-top:20px">参加者 <span class="num">${d.confirmed.length}</span>人</h3>${d.confirmed.map(m => `<div class="man"><span><b>${esc(m.name)}</b>${m.arrived || m.paid ? `<br><span class="sub">${[m.arrived && '来た', { cash: '現金', ticket: 'チケット' }[m.paid]].filter(Boolean).join('、')}</span>` : ''}</span><span class="ops">${m.guest ? tag('', 'ゲスト') : ''}${on && began ? `<button class="btn ${m.noshow ? 'bad' : 'line'} s" data-a="noshow" aria-pressed="${m.noshow}" data-e="${m.entryId}" data-on="${m.noshow ? '' : 1}">${m.noshow ? icon('check') : ''}来なかった</button>` : rm(m)}</span></div>`).join('') || '<p class="sub">まだ参加者はいません。</p>'}
     ${d.waiting.length ? `<h3 style="margin-top:24px">キャンセル待ち <span class="num">${d.waiting.length}</span>人</h3>${d.waiting.map((m, i) => `<div class="man"><span><b><span class="num">${i + 1}.</span> ${esc(m.name)}</b>${m.guest ? ' <span class="sub">ゲスト</span>' : ''}${m.until ? `<br><span class="sub">返事待ち ${hm(m.until)}まで</span>` : ''}</span><span class="ops">${on && !m.until && i && !d.waiting[i - 1].until ? `<button class="ib" data-a="move" data-w="${m.waitId}" data-dir="up" aria-label="${esc(m.name)}さんを1つ上へ">${icon('up')}</button>` : ''}${on && !m.until && i < d.waiting.length - 1 ? `<button class="ib" data-a="move" data-w="${m.waitId}" data-dir="down" aria-label="${esc(m.name)}さんを1つ下へ">${icon('down')}</button>` : ''}${rm(m)}</span></div>`).join('')}` : ''}
     ${d.cancelled.length ? `<h3 style="margin-top:24px">不参加 <span class="num">${d.cancelled.length}</span>件</h3>${d.cancelled.map(c => `<div class="man"><span><b>${esc(c.name)}</b><br><span class="sub">${dt(c.at)}${c.reason ? ' ' + esc(c.reason) : ''}</span></span>${c.type === 'same_day' ? tag('cancelled', '当日キャンセル') : `<span class="sub">${CTYPE[c.type]}</span>`}</div>`).join('')}` : ''}
-    ${on && cand.length ? `<label class="f"><span>参加者を追加<small>電話などで連絡を受けたとき</small></span><select id="add-m"><option value="">メンバーを選ぶ</option>${cand.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label><div class="stack"><button class="btn line" data-a="addMember">参加確定にする</button></div>` : ''}
-    <p class="err" role="alert"></p>${memo(p)}<div class="stack">${on && !began && p.published ? share('LINEで知らせる', p.decision === 'held' ? `${head(p)}\n開催が決まりました。参加${p.count}人` : `${head(p)}\n参加者を募集しています(現在${p.count}/${p.capacity}人)`) : ''}${on ? `<button class="btn" data-a="editPractice" data-id="${p.id}">練習内容を編集</button>` : ''}<div class="two">${on && p.phase !== 'finished' ? `<button class="btn lbad" data-a="askOff">中止にする</button>` : ''}<button class="btn lbad" data-a="askDel">削除する</button></div></div>`;
+    ${on && cand.length ? `<label class="f"><span>参加者を追加<small>電話などで連絡を受けたとき</small></span><select id="add-m"><option value="">メンバーを選ぶ</option>${cand.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label><div class="stack"><button class="btn line" data-a="addMember">参加確定にする</button></div>` : ''}`;
 }
 const fld = (label, name, type, val, x = '', small = '') => `<label class="f"><span>${label}${small ? `<small>${small}</small>` : ''}</span><input id="f-${name}" name="${name}" type="${type}" value="${esc(val)}" ${x}></label>`;
 function sheetPractice(id) {
@@ -425,9 +453,25 @@ function sheetPractice(id) {
     <div class="two">${fld('定員', 'capacity', 'number', p.capacity, 'required min="1" max="200" inputmode="numeric"')}${fld('最低人数', 'min', 'number', p.min, 'required min="1" max="200" inputmode="numeric"')}</div>${fld('参加費(円)', 'fee', 'number', p.fee, 'required min="0" max="100000" inputmode="numeric"')}<label class="chk"><input id="f-event" type="checkbox" name="event" ${p.event ? 'checked' : ''}>大会にする</label>${fld('募集開始', 'openAt', 'datetime-local', local(p.openAt), '', '空欄ならすぐ')}${fld('開催を決める日時', 'decideAt', 'datetime-local', local(p.decideAt), '', '足りなければ中止')}
     <label class="f"><span>連絡事項<small>任意</small></span><textarea id="f-note" name="note" maxlength="500" placeholder="持ち物、集合場所など">${esc(p.note)}</textarea></label><p class="err" role="alert"></p><div class="stack"><button class="btn">変更を保存</button></div></form>`);
 }
+function sheetDel() {
+  const l = S.admin.practices, row = p => `<label class="dl"><input type="checkbox" data-c="del" value="${p.id}" id="dl-${p.id}" ${S.del.has(p.id) ? 'checked' : ''}>${dateBox(p.date)}<span><b class="pl">${esc(place(p))}</b>${chip(p.start + '〜' + p.end)}<span class="sub" style="display:block">${p.phase === 'cancelled' ? '中止' : `参加${p.count}人${p.waiting ? `　待ち${p.waiting}人` : ''}`}</span></span></label>`;
+  const up = l.filter(p => p.phase !== 'finished' && p.date >= today()), past = l.filter(p => !up.includes(p)).reverse();
+  openSheet('練習をまとめて削除', `<p class="sub">消す練習に印を付けてください。参加やキャンセルの履歴は残ります。</p>${up.length ? `<div class="stack"><button class="btn line s" data-a="delAll" style="width:100%">全部選ぶ・外す</button></div>${up.map(row).join('')}` : empty('cal', 'これからの練習はありません。')}${past.length ? `<details class="rec"><summary>終わった練習(${past.length}件)</summary>${past.map(row).join('')}</details>` : ''}`, { foot: '<button class="btn bad" data-a="askDelMany" id="delgo"></button>' });
+  delCount();
+}
+const delCount = () => { const b = $('#delgo'); if (b) { b.disabled = !S.del.size; b.textContent = S.del.size ? `${S.del.size}件を削除する` : '練習を選んでください'; } };
+/** 1件でもまとめてでも、消す前に同じ確認を出す */
+function askDelete(ids, back) {
+  const l = ids.map(id => (S.admin && S.admin.practices.find(p => p.id === id)) || find(id)), hit = l.filter(p => !['cancelled', 'finished'].includes(p.phase) && p.count + p.waiting);
+  ask(l.length === 1 ? 'この練習を削除しますか?' : `${l.length}件の練習を削除しますか?`, `${l.length === 1 ? brief(l[0]) : `<p class="note memo">${l.slice().sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1)).map(p => `${mdw(p.date)} ${p.start} ${esc(place(p))}`).join('\n')}</p>`}${hit.length ? `<p class="note bad strong"><b>${l.length === 1 ? '申し込んでいる人がいます' : `${hit.length}件に、申し込んでいる人がいます`}</b><br>メールを登録している人には、中止のお知らせを送ります。</p>` : ''}<p class="note">一覧とカレンダーから消え、元に戻せません。参加とキャンセルの履歴は残ります。</p>`, '削除する', 'bad', async () => {
+    const why = val('ask-reason'); await call('admin.bulkDelete', { ids, reason: why }); S.del = new Set(); ids.forEach(id => delete S.extra[id]); await refreshAdmin();
+    if (hit.length) openSheet('削除しました', `<p>メールを登録していない人にも伝わるように、LINEグループでも知らせてください。</p><div class="stack">${share('LINEで中止を知らせる', `【${S.me.circle}】次の練習は中止になりました。\n${hit.map(p => `${mdw(p.date)} ${p.start} ${place(p)}`).join('\n')}${why ? `\n理由: ${why}` : ''}`, '')}<button class="btn line" data-a="close">閉じる</button></div>`);
+    else { closeSheet(); toast(`${l.length}件を削除しました`); }
+  }, { ...(hit.length ? { reason: '中止の理由' } : {}), back });
+}
 function sheetVenue(id) {
   const v = id ? S.admin.venues.find(x => x.id === id) : {};
-  openSheet(id ? '会場を編集' : '会場を追加', `<form data-f="venue" data-id="${id || ''}">${fld('学校名', 'school', 'text', v.school, 'required maxlength="60"')}${fld('定員', 'capacity', 'number', v.capacity || S.admin.settings.defaultCapacity, 'required min="1" max="200" inputmode="numeric"', '練習を作るとき、この人数が入ります')}${fld('住所', 'address', 'text', v.address === v.school ? '' : v.address, 'maxlength="200"', '空欄なら学校名で地図を出します')}${fld('カレンダーに出す短い名前', 'short', 'text', v.short, `maxlength="6" placeholder="${esc(v.auto || '例: 発寒小')}"`, '空欄なら自動で短くします')}<p class="err" role="alert"></p><div class="stack"><button class="btn">${id ? '変更を保存' : '会場を登録'}</button>${id ? `<button type="button" class="btn lbad" data-a="askArchive" data-id="${id}">一覧から外す</button>` : ''}</div></form>`);
+  openSheet(id ? '会場を編集' : '会場を追加', `<form data-f="venue" data-id="${id || ''}">${fld('学校名', 'school', 'text', v.school, 'required maxlength="60"')}${fld('定員', 'capacity', 'number', v.capacity || S.admin.settings.defaultCapacity, 'required min="1" max="200" inputmode="numeric"', '練習を作るとき、この人数が入ります')}${fld('住所', 'address', 'text', v.address === v.school ? '' : v.address, 'maxlength="200"', '空欄なら学校名で地図を出します')}${fld('カレンダーに出す短い名前', 'short', 'text', v.short, `maxlength="6" placeholder="${esc(v.auto || '例: 発寒小')}"`, '空欄なら自動で短くします')}<label class="chk"><input id="f-noParking" type="checkbox" name="noParking" ${v.noParking ? 'checked' : ''}>駐車場なし</label><p class="err" role="alert"></p><div class="stack"><button class="btn">${id ? '変更を保存' : '会場を登録'}</button>${id ? `<button type="button" class="btn lbad" data-a="askArchive" data-id="${id}">一覧から外す</button>` : ''}</div></form>`);
 }
 function sheetMember(id) {
   const m = S.admin.members.find(x => x.id === id), b = (op, l, c) => `<button class="btn ${c}" data-a="askMember" data-id="${id}" data-op="${op}">${l}</button>`;
@@ -449,37 +493,52 @@ function drawRec(d) {
 
 /* ---------- 読み込み ---------- */
 async function load(tab, force) {
-  if (tab === 'staff') { S.st.ym = S.st.ym || today().slice(0, 7); if (!force) { S.st.today = null; S.st.cancels = null; } return loadStaff(force); }
+  if (tab === 'staff') { S.st.ym = S.st.ym || today().slice(0, 7); return loadStaff(); }
   const has = { list: S.practices, help: S.practices, me: S.page, admin: S.admin }[tab];
-  if (has && !force) return;
+  if (has && !force) { // 前の内容を見せたまま、裏で新しくする
+    if (tab === 'admin' || S.old[tab]) load(tab, true);
+    return;
+  }
   try {
     if (tab === 'me') S.page = await call('mypage');
-    else if (tab === 'admin') S.admin = await call('admin.load');
-    else { const d = await call('practices', { from: S.from }); S.practices = d.practices; S.from = d.from; takeInfo(d); }
+    else if (tab === 'admin') { S.admin = await call('admin.load'); prefetch(); }
+    else { const d = await call('practices', { from: S.from }); S.practices = d.practices; S.from = d.from; takeInfo(d); S.keep = { ...d, inbox: null, me: null }; keep(); }
+    S.old[tab] = false; if (tab === 'list' || tab === 'help') S.sync = '';
     if (!S.ym) { // 今月の練習がもうなければ、次に練習がある月を開く
       const nx = (S.practices || []).find(p => p.date >= today() && p.phase !== 'finished');
       S.ym = nx ? nx.date.slice(0, 7) : today().slice(0, 7);
     }
   } catch (e) {
-    if (e.code === 'FORBIDDEN') { S.me = await call('me'); closeSheet(); return render(); }
-    if (has) return toast(e.message);
+    if (e.code === 'FORBIDDEN') { // 利用停止や退会のあと。前回の内容を消し、今の状態の画面に替える
+      forget(); S.sync = ''; S.practices = null; closeSheet();
+      try { S.me = await call('me'); S.tab = 'list'; render(); return S.me.status === 'active' && tab !== 'list' ? load('list', true) : undefined; } catch (x) { e = x; }
+    }
+    if (has && S.practices) { if (S.sync) { S.sync = '前回の内容'; render(); } return toast(e.message); }
     app.innerHTML = `<div class="gate"><div class="body"><p class="note bad">${esc(e.message)}</p><div class="stack"><button class="btn" data-a="retry">もう一度読み込む</button></div></div></div>`; return;
   }
   if (tab === 'admin') S.inbox = S.admin.inbox;
   if (S.tab === tab || (tab !== 'me' && tab !== 'admin')) { render(); if (S.tab === 'staff') drawStaff(); }
   popup();
 }
-const takeInfo = d => Object.assign(S, { me: { ...S.me, staff: d.staff }, rule: d.rule, guestMax: d.guestMax, rejoinMinutes: d.rejoinMinutes, sameDayDays: d.sameDayDays, sameDayLimit: d.sameDayLimit, inbox: d.inbox, offerHours: d.offerHours, offerHoursSameDay: d.offerHoursSameDay, decideTime: d.decideTime });
+/** 管理画面を開いたら、次に見そうなキャンセル一覧を先に読んでおく */
+function prefetch() { const ym = today().slice(0, 7); if (!S.st.months[ym]) call('staff.cancels', { ym }).then(d => { S.st.months[ym] = d; }, () => {}); }
+/* 前回の画面をスマホに残し、次に開いたときすぐ出す */
+const KEEP = 'ccb.view';
+const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify({ v: VERSION, uid: S.uid, me: S.me, now: S.now, d: S.keep })); } catch (e) { /* 残せなくても動作に影響なし */ } };
+const forget = () => { try { localStorage.removeItem(KEEP); } catch (e) { /* 何もしない */ } };
+const recall = uid => { try { const c = JSON.parse(localStorage.getItem(KEEP)); return c && c.v === VERSION && c.uid === uid && c.me.status === 'active' && c.d ? c : null; } catch (e) { return null; } };
+const jst = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+const takeInfo = d => Object.assign(S, { me: { ...S.me, ...d.me, staff: d.staff }, ver: d.version, rule: d.rule, guestMax: d.guestMax, rejoinMinutes: d.rejoinMinutes, sameDayDays: d.sameDayDays, sameDayLimit: d.sameDayLimit, inbox: d.inbox, offerHours: d.offerHours, offerHoursSameDay: d.offerHoursSameDay, decideTime: d.decideTime });
 function put(p) {
-  if (S.admin) S.admin = null; S.practices = (S.practices || []).map(x => (x.id === p.id ? p : x)); delete S.extra[p.id]; S.page = null; render(); if (S.tab === 'admin' || S.tab === 'me') load(S.tab); }
+  S.old = { ...S.old, admin: true, me: true }; S.practices = (S.practices || []).map(x => (x.id === p.id ? p : x)); if (S.extra[p.id]) S.extra[p.id] = p; if (S.keep) { S.keep.practices = S.practices; keep(); } render(); if (S.tab === 'admin' || S.tab === 'me') load(S.tab); }
 /** 管理操作の後は、管理画面とメンバー向けの両方を最新にする */
-async function refreshAdmin() { S.admin = await call('admin.load'); S.page = null; const d = await call('practices', { from: S.from }); S.practices = d.practices; takeInfo(d); render(); }
+async function refreshAdmin() { const [a, d] = await Promise.all([call('admin.load'), call('practices', { from: S.from })]); S.admin = a; S.old.me = true; S.practices = d.practices; takeInfo(d); S.keep = { ...d, inbox: null, me: null }; keep(); render(); }
 
 async function busy(btn, fn) {
   if (btn.disabled) return;
   const html = btn.innerHTML, box = btn.closest('.sheet,.body,.full') || document, err = box.querySelector('.err');
   if (err) err.textContent = '';
-  btn.disabled = true; btn.classList.add('busy'); btn.insertAdjacentHTML('afterbegin', '<span class="spin2"></span>');
+  btn.disabled = true; btn.classList.add('busy'); if (btn.classList.contains('btn')) btn.innerHTML = '<span class="spin2"></span>送信中'; else btn.insertAdjacentHTML('afterbegin', '<span class="spin2"></span>');
   try { await fn(); }
   catch (e) { if (err && err.isConnected) { err.textContent = e.message; err.scrollIntoView({ block: 'nearest' }); } else toast(e.message); }
   if (btn.isConnected) { btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = html; }
@@ -527,14 +586,18 @@ const A = {
   },
   run(b) { busy(b, S.run); },
   aTab(b) { S.aTab = b.dataset.k; render(); }, aPast() { S.aPast = !S.aPast; render(); scrollTo(0, 0); },
-  aDetail(b) { sheetAdmin(b.dataset.id); }, mDetail(b) { sheetMember(b.dataset.id); },
-  editPractice(b) { sheetPractice(b.dataset.id); }, editVenue(b) { sheetVenue(b.dataset.id); },
+  aDetail(b) { sheetAdmin(b.dataset.id).catch(e => toast(e.message)); }, mDetail(b) { sheetMember(b.dataset.id); },
+  editPractice(b) { busy(b, async () => { await needAdmin(); if (!S.admin.practices.some(p => p.id === b.dataset.id)) S.admin = await call('admin.load'); sheetPractice(b.dataset.id); }); },
+  partsOpen(b) { busy(b, async () => { await openParts(); $('#parts').scrollIntoView({ block: 'start' }); }); },
+  delOpen() { S.del = new Set(); sheetDel(); },
+  delAll() { const up = S.admin.practices.filter(p => p.phase !== 'finished' && p.date >= today()), all = up.every(p => S.del.has(p.id)); up.forEach(p => { all ? S.del.delete(p.id) : S.del.add(p.id); }); document.querySelectorAll('[data-c=del]').forEach(x => { x.checked = S.del.has(x.value); }); delCount(); },
+  askDelMany() { askDelete([...S.del]); }, editVenue(b) { sheetVenue(b.dataset.id); },
   addMember(b) { const m = val('add-m'); if (!m) return toast('メンバーを選んでください'); busy(b, () => partsOp('admin.confirm', { memberId: m }, '参加確定にしました')); },
   move(b) { busy(b, () => partsOp('admin.moveWait', { waitId: b.dataset.w, dir: b.dataset.dir }, '順番を変更しました')); },
   askRemove(b) {
     const id = S.pid, { e, w } = b.dataset;
     ask(`${b.dataset.n}さんを取り消しますか?`, '<p class="note">「管理者による修正」として記録し、本人のキャンセル回数には数えません。開始前の練習では、待っている人に席を案内します。</p>', '取り消す', 'bad', async () => {
-      await call('admin.remove', { id, entryId: e, waitId: w, reason: val('ask-reason') }); await refreshAdmin(); await sheetAdmin(id); toast('取り消しました');
+      await call('admin.remove', { id, entryId: e, waitId: w, reason: val('ask-reason') }); await refreshAdmin(); await sheetAdmin(id, true); toast('取り消しました');
     }, { reason: '理由', back: id });
   },
   askOff() {
@@ -544,39 +607,36 @@ const A = {
       openSheet('中止にしました', `<p>メールを登録している参加予定の人には、お知らせを送りました。ほかの人にも伝わるように、LINEグループでも知らせてください。</p><div class="stack">${share('LINEで中止を知らせる', `${head(p)}\nこの練習は中止になりました。${why ? '\n理由: ' + why : ''}`, '')}<button class="btn line" data-a="close">閉じる</button></div>`);
     }, { reason: '中止の理由(メンバーに表示)', back: id });
   },
-  askDel() {
-    const id = S.pid;
-    ask('この練習を削除しますか?', brief(find(id)) + '<p class="note bad">一覧とカレンダーから消えます。参加履歴とキャンセル履歴は残ります。</p>', '削除する', 'bad', async () => {
-      await call('admin.deletePractice', { id }); await refreshAdmin(); closeSheet(); toast('削除しました');
-    }, { back: id });
-  },
+  askDel() { askDelete([S.pid], S.pid); },
   answer(b) { busy(b, async () => { const r = await call('answer', { waitId: b.dataset.w, yes: true }); put(r); closeSheet(); toast('参加が確定しました'); popup(); }); },
   decline(b) { busy(b, async () => { const r = await call('answer', { waitId: b.dataset.w, yes: false }); put(r); closeSheet(); toast('次の人に案内します'); popup(); }); },
   later(b) { const adm = !!b.closest('.adm'); b.dataset.w.split(',').forEach(x => S.later.add(x)); closeSheet(); popup(); if (!layer.innerHTML) toast(adm ? '上の赤い帯から、いつでも見られます' : '「練習」の上に残しておきます'); },
   async alerts() {
-    openSheet('お知らせの履歴', `<div id="ah">${loading}</div>`);
-    let l; try { l = await call('admin.alerts'); } catch (e) { if ($('#ah')) $('#ah').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; return; }
+    openSheet('お知らせ', `<div id="ah">${S.ah ? alertsHtml() : loading}</div>`);
+    try { S.ah = await call('admin.alerts'); } catch (e) { if ($('#ah')) $('#ah').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; return; }
     if (!$('#ah')) return;
-    $('#ah').innerHTML = l.length ? `<p class="sub">60日前までのお知らせです。</p>${l.map(a => `<div class="cx ${a.unread ? 'unr' : ''}"><div class="ch"><b class="nm">${esc(a.title)}</b>${a.unread ? tag('cancelled', '新着') : ''}</div><p class="memo">${esc(a.body)}</p><p class="sub">${dt(a.at)}</p>${a.practiceId ? `<button class="pn" data-a="detail" data-id="${a.practiceId}">この練習を見る</button>` : ''}</div>`).join('')}` : empty('bell', 'お知らせはまだありません。');
+    $('#ah').innerHTML = alertsHtml();
+    const l = S.ah.alerts;
     if (l.some(a => a.unread)) call('admin.seen', { upto: l[0].at }).then(() => { S.inbox.alerts = []; render(); }, () => {}); // 開いたら確認済みにする
   },
+  ahTab(b) { S.ahTab = b.dataset.k; $('#ah').innerHTML = alertsHtml(); },
   seen(b) { busy(b, async () => { await call('admin.seen', { upto: b.dataset.u }); S.inbox.alerts = []; closeSheet(); render(); }); },
   toAdmin() { const x = S.inbox; S.aTab = x.offers.length || x.guests ? 'practice' : 'member'; S.tab = 'admin'; S.aPast = false; render(); scrollTo(0, 0); load('admin', true); },
   answerFor(b) {
     const { w, n, yes } = b.dataset;
     ask(yes ? `${n}さんを参加にしますか?` : `${n}さんの分を断りますか?`, `<p class="note">${yes ? '本人から参加の返事をもらったときに使います。' : '次に待っている人へ、自動で案内します。'}</p>`, yes ? '参加にする' : '断る', yes ? '' : 'bad', async () => { await call('admin.answer', { waitId: w, yes: !!yes }); await refreshAdmin(); closeSheet(); toast(yes ? '参加確定にしました' : '次の人に案内します'); });
   },
-  stOpen(b) { S.st.mode = b.dataset.k; if (b.dataset.k === 'today') S.st.today = null; else S.st.cancels = null; S.st.ym = S.st.ym || today().slice(0, 7); openSheet(b.textContent, '<div id="stf"></div>'); loadStaff(); },
+  stOpen(b) { S.st.mode = b.dataset.k; openSheet(b.dataset.k === 'today' ? '今日の受付' : 'キャンセル一覧', '<div id="stf"></div>'); loadStaff(); },
   stMode(b) { flushMarks(); S.st.mode = b.dataset.k; S.st.ym = S.st.ym || today().slice(0, 7); render(); loadStaff(); },
-  stReload(b) { busy(b, async () => { await loadStaff(true); }); },
+  stReload(b) { busy(b, loadStaff); },
   stMonth(b) { S.st.ym = addMonth(S.st.ym, +b.dataset.n); loadStaff(); },
   stFilter(b) { S.st.filter = b.dataset.k; drawStaff(); },
-  stExcuse(b) { busy(b, async () => { await call('admin.excuse', { cancelId: b.dataset.c, on: !!b.dataset.on }); await loadStaff(true); toast(b.dataset.on ? '回数に数えないようにしました' : '数えるように戻しました'); if (S.admin) refreshAdmin().catch(() => {}); }); },
+  stExcuse(b) { busy(b, async () => { await call('admin.excuse', { cancelId: b.dataset.c, on: !!b.dataset.on }); await loadStaff(); toast(b.dataset.on ? '回数に数えないようにしました' : '数えるように戻しました'); if (S.admin) refreshAdmin().catch(() => {}); }); },
   toMember(b) { sheetMember(b.dataset.id); },
   mark(b) {
     const { e: id, f } = b.dataset, x = S.st.today.practices.flatMap(p => p.entries.map(e => ({ p, e }))).find(v => v.e.id === id), m = marks.get(id) || {};
     if (f === 'arrived') { x.e.arrived = !x.e.arrived; m.arrived = x.e.arrived; } else { x.e.paid = x.e.paid === f ? '' : f; x.e.amount = x.e.paid === 'cash' ? x.p.fee : 0; m.paid = x.e.paid; }
-    marks.set(id, m); drawStaff(); mstat('保存しています…');
+    markNo++; marks.set(id, m); drawStaff(); mstat('保存しています…');
     const n = document.querySelector(`[data-a=mark][data-e="${id}"][data-f=${f}]`); if (n) n.focus({ preventScroll: true });
     clearTimeout(markTimer); markTimer = setTimeout(flushMarks, 900);
   },
@@ -586,7 +646,7 @@ const A = {
     const l = (S.page ? S.page.joined : []).filter(e => !['finished', 'cancelled', 'ongoing'].includes(e.phase)), sd = l.some(e => e.date === today());
     openSheet('退会しますか?', `<p class="soft">お休みが続いても、気にしなくて大丈夫です。<br>また打ちたくなったら、いつでも来てくださいね。</p><div class="stack"><button class="btn xl" data-a="close">このままにする</button></div>${l.length ? `<p class="note">退会すると、これからの参加予定 ${l.length}件は取り消されます。${sd ? '今日の分は、当日キャンセルになります。' : ''}</p>` : ''}<p class="err" role="alert"></p><div class="stack"><button class="btn line" data-a="leaveGo">退会する</button></div>`);
   },
-  leaveGo(b) { busy(b, async () => { const me = await call('leave'); S.me = me; S.bye = true; closeSheet(); render(); scrollTo(0, 0); }); },
+  leaveGo(b) { busy(b, async () => { const me = await call('leave'); forget(); S.me = me; S.bye = true; closeSheet(); render(); scrollTo(0, 0); }); },
   askLeave(b) {
     const m = S.admin.members.find(x => x.id === b.dataset.id);
     ask('退会にしますか?', `<p class="note"><b>${esc(m.name)}</b><br>これからの参加予定とキャンセル待ちを取り消し、メールアドレスを消します。参加の記録は残ります。</p>`, '退会にする', 'bad', async () => {
@@ -650,7 +710,7 @@ const A = {
   },
 };
 const val = id => (document.getElementById(id) || {}).value || '';
-async function partsOp(action, data, msg) { const id = S.pid; await call(action, { id, ...data }); await refreshAdmin(); await sheetAdmin(id); toast(msg); }
+async function partsOp(action, data, msg) { const id = S.pid; await call(action, { id, ...data }); await refreshAdmin(); await sheetAdmin(id, true); toast(msg); }
 
 const F = {
   async apply(d) { S.bye = false; S.me = await call('apply', d); render(); scrollTo(0, 0); },
@@ -662,7 +722,7 @@ const F = {
   async email(d) { const r = await call('email', d); S.page.email = r.email; render(); toast(r.email ? '確認のメールを送りました' : '登録を消しました'); },
   async guest(d, form) { put(await call('guest.apply', { ...d, id: form.dataset.id })); closeSheet(); toast('ゲストを申請しました'); },
   async settings(d, form) { const v = (c, i) => form.querySelectorAll(c)[i].value; await call('admin.settings', { ...d, useCheckin: form.useCheckin.checked ? 'on' : 'off', usePay: form.usePay.checked ? 'on' : 'off', slots: [...form.querySelectorAll('.sn')].map((x, i) => [x.value.replace(/[,|]/g, ''), v('.ss', i), v('.se', i)].join(',')).join('|') }); await refreshAdmin(); S.st.today = null; toast('設定を保存しました'); },
-  async venue(d, form) { await call('admin.saveVenue', { ...d, id: form.dataset.id }); await refreshAdmin(); closeSheet(); toast('会場を保存しました'); },
+  async venue(d, form) { await call('admin.saveVenue', { ...d, id: form.dataset.id, noParking: form.elements.noParking.checked }); await refreshAdmin(); closeSheet(); toast('会場を保存しました'); },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
@@ -673,6 +733,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target, k = t.dataset.b;
   if (k && S.bulk) { if (t.dataset.i !== undefined) S.bulk.items[t.dataset.i][k] = t.type === 'checkbox' ? t.checked : t.value; else S.bulk[k] = t.type === 'checkbox' ? t.checked : t.value; markBulk(); }
+  if (t.dataset.c === 'del') { t.checked ? S.del.add(t.value) : S.del.delete(t.value); return delCount(); }
   if (t.dataset.c === 'why') { $('#why-more').hidden = t.value !== 'その他'; return; }
   if (t.dataset.c === 'notify') { t.disabled = true; call('admin.notify', { memberId: t.dataset.id, on: t.checked }).then(() => { const m = S.admin.members.find(x => x.id === t.dataset.id); m.notify = t.checked; toast(t.checked ? `${m.name}さんに届くようにしました` : `${m.name}さんには送りません`); }, x => { t.checked = !t.checked; toast(x.message); }).then(() => { t.disabled = false; }); }
 });
@@ -701,8 +762,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { hid
 
 async function start() {
   app.innerHTML = loading; closeSheet();
-  Object.assign(S, { me: null, tab: 'list', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, inbox: null, bulk: null, rule: {}, later: new Set(), extra: {}, bye: false, st: { mode: 'today', ym: '', filter: 'all' } }); marks = new Map();
-  try { const r = await CCB_API.start(); S.me = r.data; setNow(r.now); render(); if (S.me.status === 'active') load('list'); }
+  Object.assign(S, { me: null, tab: 'list', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, inbox: null, bulk: null, rule: {}, later: new Set(), extra: {}, bye: false, sync: '', old: {}, del: new Set(), st: { mode: 'today', ym: '', filter: 'all', months: {} } }); marks = new Map();
+  S.uid = CCB_API.resume ? CCB_API.resume() : '';
+  if (S.uid) { // ログイン済みなら、前回の画面を先に出す
+    const c = recall(S.uid);
+    S.me = c ? c.me : { status: 'active', circle: 'CCB', name: '' };
+    if (c) { setNow(jst()); S.practices = c.d.practices; S.from = c.d.from; S.rule = c.d.rule; Object.assign(S, { guestMax: c.d.guestMax, rejoinMinutes: c.d.rejoinMinutes, sameDayDays: c.d.sameDayDays, sameDayLimit: c.d.sameDayLimit, offerHours: c.d.offerHours, offerHoursSameDay: c.d.offerHoursSameDay, decideTime: c.d.decideTime, ver: VERSION, keep: c.d, sync: '更新中' }); const nx = S.practices.find(p => p.date >= today() && p.phase !== 'finished'); S.ym = (nx ? nx.date : today()).slice(0, 7); render(); }
+    return load('list', true);
+  }
+  try { const r = await CCB_API.start(); S.me = r.data; S.uid = CCB_API.uid ? CCB_API.uid() : ''; setNow(r.now); render(); if (S.me.status === 'active') load('list'); }
   catch (e) { app.innerHTML = `<div class="gate"><div class="body"><p class="note bad">${esc(e.message)}</p><div class="stack"><button class="btn" data-a="retry">もう一度試す</button></div></div></div>`; }
 }
 window.CCB_START = start;

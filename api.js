@@ -56,6 +56,9 @@
   }
 
   window.CCB_API = {
+    /** 覚えているログインがあれば、LINEの確認を待たずに使い始める */
+    resume() { const old = read(), s = info(old); if (s.exp < Date.now() + 60000) return ''; token = old; setTimeout(renew, 0); return s.uid; },
+    uid: () => info(token).uid,
     async start() {
       if (!/^https:\/\/script\.google\.com\//.test(C.API_URL)) throw fail('SETUP', 'config.js の設定がまだ終わっていません。');
       const old = read();
