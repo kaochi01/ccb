@@ -20,7 +20,7 @@ const PATHS = {
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const COURT = '<svg class="court" viewBox="0 0 220 300" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M10 10h200v280H10zM25 10v280M195 10v280M10 28h200M10 272h200M10 104h200M10 196h200M110 10v94M110 196v94"/><path d="M2 150h216" stroke-dasharray="4 4"/></svg>';
 /** gas/01_Schema.gs の APP_VERSION と必ずそろえる */
-const VERSION = '1.5', UPDATED = '2026年12月28日';
+const VERSION = '1.6', UPDATED = '2026年12月28日';
 const WD = '日月火水木金土';
 const wd = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const wcls = n => (n === 0 ? 'sun' : n === 6 ? 'sat' : '');
@@ -107,7 +107,8 @@ function lateBox(p) {
   const l = p.people.filter(x => x.late && x.note), me = p.people.find(x => x.me && !x.guest), can = me && !['cancelled', 'finished'].includes(p.phase);
   return `<div id="lates">${l.length ? `<div class="lb"><b>遅れる人</b>${l.map(x => `<p><span>${esc(x.name)}</span>${esc(x.note)}</p>`).join('')}</div>` : ''}${can ? `<button class="btn line s gb" data-a="lateForm" data-id="${p.id}">${me.late ? '遅刻を直す・取り消す' : '遅刻します'}</button>` : ''}</div>`;
 }
-const faces = p => `<span class="faces">${p.people.slice(0, 5).map(x => avatar(x, 1)).join('')}<b class="num">${p.count}</b>人</span>`;
+const lateTag = p => { const n = p.phase === 'finished' ? 0 : p.people.filter(x => x.late).length; return n ? tag('late_', `遅れます ${n}人`) : ''; };
+const faces = p => `<span class="faces">${p.people.slice(0, 5).map(x => (x.late ? `<span class="lr">${avatar(x, 1)}</span>` : avatar(x, 1))).join('')}<b class="num">${p.count}</b>人</span>`;
 /** LINEのトークを選んで送る。公式アカウントの通数は使わない */
 const appUrl = () => { const c = window.CCB_CONFIG || {}; return /^[\w-]{8,}$/.test(c.LIFF_ID || '') ? '\nhttps://liff.line.me/' + c.LIFF_ID : ''; };
 const share = (label, text, cls = 'line', ready) => `<a class="btn ${cls}" href="https://line.me/R/share?text=${encodeURIComponent(text + (ready ? '' : appUrl()))}" target="_blank" rel="noopener">${icon('share')}${label}</a>`;
@@ -136,7 +137,7 @@ function viewList() {
 }
 function rowHtml(p) {
   const off = p.phase === 'cancelled', need = p.min - p.count, short = live(p) && p.decision !== 'held' && need > 0;
-  return `<li class="pr ${p.event ? 'ev' : ''} ${off ? 'off' : ''} ${deskOn(p) ? 'dk' : ''}" id="pr-${p.id}"><button class="rw" data-a="detail" data-id="${p.id}">${dateBox(p.date)}<span class="rb">${evb(p)}<b class="pl">${esc(place(p))}</b><span class="wf">${chip(p.start + '〜' + p.end)}<span>${p.fee ? `<b class="num">${Number(p.fee).toLocaleString()}</b>円` : '無料'}</span></span>${titled(p) ? `<span class="v">${esc(titled(p))}</span>` : ''}${off ? '' : faces(p)}<span class="tags">${off ? '' : myTag(p)}${phaseTag(p)}${heldTag(p)}${waitTag(p)}${parkTag(p)}</span>${short ? `<span class="need">${p.decision === 'short' ? 'キャンセル待ちの人の返事を待っています' : `<b>あと${need}人で開催</b><br>締切まで ${countdown(p.decideAt)}`}</span>` : ''}</span>${desk(p) && absent(p.id).length ? `<span class="ab">まだ来ていない人 ${absent(p.id).length}人</span>` : ''}${deskOn(p) ? `<span class="go">${icon('staff')}受付する</span>` : ''}</button></li>`;
+  return `<li class="pr ${p.event ? 'ev' : ''} ${off ? 'off' : ''} ${deskOn(p) ? 'dk' : ''}" id="pr-${p.id}"><button class="rw" data-a="detail" data-id="${p.id}">${dateBox(p.date)}<span class="rb">${evb(p)}<b class="pl">${esc(place(p))}</b><span class="wf">${chip(p.start + '〜' + p.end)}<span>${p.fee ? `<b class="num">${Number(p.fee).toLocaleString()}</b>円` : '無料'}</span></span>${titled(p) ? `<span class="v">${esc(titled(p))}</span>` : ''}${off ? '' : faces(p)}<span class="tags">${off ? '' : myTag(p)}${phaseTag(p)}${heldTag(p)}${waitTag(p)}${parkTag(p)}${off ? '' : lateTag(p)}</span>${short ? `<span class="need">${p.decision === 'short' ? 'キャンセル待ちの人の返事を待っています' : `<b>あと${need}人で開催</b><br>締切まで ${countdown(p.decideAt)}`}</span>` : ''}</span>${desk(p) && absent(p.id).length ? `<span class="ab">まだ来ていない人 ${absent(p.id).length}人</span>` : ''}${deskOn(p) ? `<span class="go">${icon('staff')}受付する</span>` : ''}</button></li>`;
 }
 function dayMark(list) {
   const live = list.filter(p => p.phase !== 'cancelled');
@@ -159,7 +160,7 @@ function calHtml(y, m) {
   }
   g += '<div class="day"></div>'.repeat((7 - ((first + days) % 7)) % 7);
   return `<div class="cal" id="cal"><div class="mon"><button class="ib" data-a="month" data-n="-1" aria-label="前の月">${icon('left')}</button><h2>${y}年 <span class="num">${m}</span>月</h2><button class="ib" data-a="month" data-n="1" aria-label="次の月">${icon('right')}</button></div>
-    <div class="grid">${g}</div><div class="legend"><span>${mk('confirmed', 'check')}参加</span><span>${mk('waiting', 'clock')}待ち</span><span>${mk('none')}未参加</span><span>${mk('cancelled', 'x')}中止</span></div><div class="legend two_"><span><i class="tc am"></i>朝</span><span><i class="tc pm"></i>昼</span><span><i class="tc nt"></i>夜</span><span><i class="tc ev"></i>大会</span><span><i class="tc full_"></i>満員</span></div></div>`;
+    <div class="grid">${g}</div><div class="legend"><span>${mk('confirmed', 'check')}参加</span><span>${mk('waiting', 'clock')}待ち</span><span>${mk('none')}未参加</span><span>${mk('cancelled', 'x')}中止</span><span><i class="tc full_"></i>満員</span></div></div>`;
 }
 const planHtml = p => `<button class="plan one" data-a="detail" data-id="${p.id}"><span>${evb(p)}<b class="pl">${esc(place(p))}</b>${when(p)}<span class="tags">${p.phase === 'cancelled' ? phaseTag(p) : myTag(p, true) + heldTag(p)}</span></span>${icon('right')}</button>`;
 
@@ -266,8 +267,9 @@ function viewHelp() {
     ${S.guestMax ? q('友だちを連れてくる(ゲスト)', ['練習を開き、参加者の下の<b>「ゲストを申請する」</b>を押します。', '管理者が承認すると、参加になります。満員のときはキャンセル待ちに入ります。', `1回の練習につき、1人${S.guestMax}名までです。`]) : ''}
     ${q('メールで知らせを受け取る', ['「マイページ」でメールアドレスを登録します。', 'キャンセルが出て順番が来たときや、参加予定の練習が中止になったときに届きます。', '確認のメールが届かないときは、迷惑メールの中を見てください。'])}
     ${q('ホーム画面に置く', ['下のボタンを押すと、SafariやChromeでCCBが開きます。<span class="stack" style="display:block"><button class="btn line" data-a="homeOpen">ブラウザで開く</button></span>', '開いた画面の案内のとおりに、<b>共有ボタン</b>から<b>「ホーム画面に追加」</b>を押します。', '次からは、ホーム画面のアイコンで開けます。最初と30日ごとに、LINEのログインがあります。'])}
+    ${S.friendUrl ? q('公式LINEを友だち追加する', [`<a class="btn line" href="${esc(S.friendUrl)}" target="_blank" rel="noopener">友だち追加する</a>`, '公式LINEのトークの下にあるメニューから、このアプリをすぐ開けます。']) : ''}
     ${q('退会する', ['しばらく来られないだけなら、そのままで大丈夫です。', 'やめるときは、「マイページ」のいちばん下の「退会する」を押します。', 'LINEグループは、ご自分で退出してください。'])}
-    ${q('色の見分け方', ['時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', 'カレンダーの学校名が<b>黄色い枠</b>で囲まれていたら満員です。申し込むとキャンセル待ちになります。', '<i class="tc ev"></i> の「大会」は、大会の日です。参加費がいつもと違うことがあります。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
+    ${q('色の見分け方', [`カレンダーの印: ${[['confirmed', 'check', '参加'], ['waiting', 'clock', '待ち'], ['none', '', '未参加'], ['cancelled', 'x', '中止']].map(([c, ic, t]) => `<span class="lk">${mk(c, ic)}${t}</span>`).join('')}`, '時間の色: <i class="tc am"></i> 朝　<i class="tc pm"></i> 昼　<i class="tc nt"></i> 夜', '学校名が<b>黄色い枠</b>で囲まれていたら満員です。申し込むとキャンセル待ちになります。', '<i class="tc ev"></i> の「大会」は、大会の日です。参加費がいつもと違うことがあります。', '<b>ピンクの丸</b>は、遅れて来る人です。', '下のメニューは、画面を横になぞっても切り替えられます。'])}
     ${S.me.staff ? `<h2 class="h">運営スタッフの使い方</h2>
     ${q('今日の受付をする', ['練習の日は、その練習に<b>「受付する」</b>と出ます。押して開くと、上のほうで受付ができます。',  '来た人の「来た」を押します。「現金」か「チケット」を押すと、上に小さく並びます。', '直すときは、上のアイコンを押します。', '急に来たメンバーは、「当日に来た人を追加」から入れられます。', '<b>「受付」</b>の字を押すと、閉じたり開いたりできます。その日は、開き直しても閉じたままです。', '電話などで遅刻の連絡があった人は、「参加」のアイコンを押すと「遅れます」が付きます。もう一度押すと消えます。', '開始から時間がたっても「来た」がない人は、「まだ来ていません」と出ます。1人でも「来た」を押した日だけ出ます。'])}
     ${S.me.admin ? '' : q('メンバーを見る', ['下の「運営」→「メンバー」で、名前と参加・キャンセルの回数を見られます。', '<b>回数は、ほかの人に話さないでください。</b>'])}
@@ -290,8 +292,10 @@ function viewMe() {
   return `<header class="head"><h1>マイページ</h1></header><div class="me">${avatar(S.me)}<div><b>${esc(S.me.name)}</b><span class="sub">LINE: ${esc(S.me.lineName)}</span><div class="tags" style="margin-top:6px">${tag('confirmed', MSTAT[S.me.status], 'check')}${S.me.admin ? tag('', '管理者') : S.me.staff ? tag('', '運営スタッフ') : ''}</div></div></div>
     ${d.rule.limited ? `<div class="sec"><p class="note" style="margin:0">${RULE(d.rule)}</p></div>` : ''}
     <section class="sec"><h2>これからの参加予定</h2>${more(coming, line, '参加予定の練習はありません。')}</section>
-    <section class="sec"><h2>メールでのお知らせ</h2><form data-f="email"><p class="sub">キャンセル待ちの順番が来たとき(キャンセルが出たとき)や、参加予定の練習が中止になったときに届きます。アドレスは管理者だけに見えます。</p>
-      <label class="f"><span>メールアドレス</span><input id="em-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100" value="${esc(d.email)}" placeholder="登録していません"></label><p class="err" role="alert"></p><div class="stack"><button class="btn line">${d.email ? '変更を保存' : '登録する'}</button></div></form></section>
+    <section class="sec"><h2>お知らせ</h2><form data-f="email"><p class="sub">参加予定の練習が中止になったときにも届きます。アドレスは管理者だけに見えます。</p>
+    <label class="f"><span>メールアドレス</span><input id="em-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100" value="${esc(d.email)}" placeholder="登録していません"></label><p class="err" role="alert"></p><div class="stack"><button class="btn line">${d.email ? '変更を保存' : '登録する'}</button></div></form>
+    <h3 class="h">キャンセル待ちの順番が来たとき</h3><label class="chk"><input type="checkbox" id="pf-mail" data-c="pref" ${d.offerMail !== false ? 'checked' : ''}><span>メールで受け取る${d.email ? '' : '<small>先にメールアドレスを登録してください</small>'}</span></label>
+    ${d.lineOn ? `<label class="chk"><input type="checkbox" id="pf-line" data-c="pref" ${d.offerLine ? 'checked' : ''}><span>LINEで受け取る(お試し中)<small>公式LINEの友だち追加が必要です。LINEは届かないことがあります。メールの登録もおすすめします</small></span></label><a class="btn line s gb" href="${esc(d.friendUrl)}" target="_blank" rel="noopener">公式LINEを友だち追加</a>` : ''}</section>
     <section class="sec"><details class="rec"><summary>参加した練習(${past.length}回)</summary>${more(past, line, 'まだありません。')}</details><details class="rec"><summary>キャンセルした練習</summary>${more(d.records, line, 'ありません。')}</details><button class="lt quit" data-a="leave">退会する</button></section>`;
 }
 
@@ -318,7 +322,7 @@ function aVenues(d) {
 /** お知らせの種類。並びは gas/08_Notify.gs の NOTICE_KINDS と同じ */
 const KINDS = [['cancel', 'キャンセル', '当日も、前の日までも'], ['answer', '空いた席の返事', '参加する・しない・返事なし'], ['off', '人数不足の中止', ''], ['guest', 'ゲストの申請', ''], ['member', '参加申請と退会', '新しい人の申し込みなど']];
 const kindText = l => { const n = c => l.filter(x => x.startsWith(c)).length; return `メール${n('mail')}種類　LINE${n('line')}種類`; };
-const monthsHtml = (l, max) => `<div class="mo"><p><span>今月のLINE</span><b class="num">${l[0].line}</b>通${max ? `<small>上限${esc(max)}通</small>` : ''}</p><p><span>今月のメール</span><b class="num">${l[0].mail}</b>通</p></div>${l.slice(1).some(x => x.line + x.mail) ? `<details class="rec"><summary>前の月</summary>${l.slice(1).map(x => `<p class="mr"><span>${+x.ym.slice(0, 4)}年${+x.ym.slice(5)}月</span><span>LINE ${x.line}通　メール ${x.mail}通</span></p>`).join('')}</details>` : ''}`;
+const monthsHtml = (l, max) => `<div class="mo"><p><span>今月のLINE</span><b class="num">${l[0].line}</b>通${max ? `<small>上限${esc(max)}通</small>` : ''}</p><p><span>今月のメール</span><b class="num">${l[0].mail}</b>通</p></div>${max && l[0].line >= +max ? '<p class="note bad"><b>今月の上限になりました</b><br>LINEは止まっています。メールは届きます。</p>' : ''}${l.slice(1).some(x => x.line + x.mail) ? `<details class="rec"><summary>前の月</summary>${l.slice(1).map(x => `<p class="mr"><span>${+x.ym.slice(0, 4)}年${+x.ym.slice(5)}月</span><span>LINE ${x.line}通　メール ${x.mail}通</span></p>`).join('')}</details>` : ''}`;
 function aSettings(d) {
   const s = d.settings, n = (k, l, u, lo, hi, h = '') => `<label class="set"><span>${l}${h ? `<small>${h}</small>` : ''}</span><span><input id="s-${k}" name="${k}" type="number" inputmode="numeric" min="${lo}" max="${hi}" required value="${esc(s[k])}">${u}</span></label>`;
   const admins = d.members.filter(m => m.admin);
@@ -330,7 +334,7 @@ function aSettings(d) {
     <h2>申し込みのルール</h2>${n('rejoinMinutes', 'キャンセル後の再申し込み', '分後', 0, 1440)}${n('offerHours', '繰り上げの返事を待つ時間', '時間', 1, 72, '前日まで')}${n('offerHoursSameDay', '繰り上げの返事を待つ時間', '時間', 1, 12, '当日')}${n('guestMax', 'ゲストの申請', '人まで', 0, 10, '1人が1回の練習に申請できる数')}
     <h2>当日参加のみにする条件</h2>${n('sameDayLimit', '当日キャンセル', '回', 0, 50, '来なかった場合も含みます。0なら自動では制限しません')}${n('sameDayDays', '数える期間', '日間', 1, 365, '過ぎた分は数えず、自動で元に戻ります')}
     <h2>受付</h2><label class="chk"><input id="s-useCheckin" type="checkbox" name="useCheckin" ${s.useCheckin === 'on' ? 'checked' : ''}>「来た」を使う</label><label class="chk"><input id="s-usePay" type="checkbox" name="usePay" ${s.usePay === 'on' ? 'checked' : ''}><span>支払いを使う<small>現金とチケット</small></span></label>${n('absentMinutes', '「まだ来ていません」を出す', '分後', 0, 180, '練習の開始から数えて。0なら出しません')}
-    <h2>LINE</h2>${n('lineHours', '管理者にLINEでも送る', '時間前', 0, 48, '練習の開始から数えて')}${n('notifyMonthlyMax', 'LINEの月の上限', '通', 1, 5000, '無料プランは月200通まで')}
+    <h2>LINE</h2>${n('lineHours', '管理者にLINEでも送る', '時間前', 0, 48, '練習の開始から数えて')}<label class="chk"><input id="s-offerLine" type="checkbox" name="offerLine" ${s.offerLine === 'on' ? 'checked' : ''}><span>キャンセル待ちの人にLINEを送る(お試し)<small>順番が来たときに1回だけ。マイページで「LINEで受け取る」に印を付けた人に届きます</small></span></label>${n('notifyMonthlyMax', 'LINEの月の上限', '通', 1, 5000, '無料プランは月200通まで')}
     <p class="err" role="alert"></p><div class="stack"><button class="btn">設定を保存</button></div></form>
     ${verHtml()}`;
 }
@@ -360,7 +364,7 @@ function alertsHtml() {
 /** 繰り上げの案内(本人)と、新しいお知らせ(管理者)を画面いっぱいに出す。返事か「あとで」を選ぶまで消えない */
 function popup() {
   if (layer.innerHTML || !S.practices || S.me.status !== 'active') return;
-  const mine = S.practices.filter(live).flatMap(p => p.offers.map(o => ({ p, o }))).find(x => !S.later.has(x.o.waitId));
+  const all = S.practices.filter(live).flatMap(p => p.offers.map(o => ({ p, o }))).filter(x => !S.later.has(x.o.waitId)), mine = all.find(x => x.p.id === S.want) || all[0];
   if (mine) {
     const { p, o } = mine;
     return full(`<div class="big">${icon('bell')}</div><h2>席が空きました!</h2>${o.guest ? `<p class="gl">ゲスト ${esc(o.guest)}さんの分</p>` : ''}<div class="card">${evb(p)}<b class="pl">${esc(place(p))}</b>${when(p)}</div><h3>参加しますか?</h3><p>返事は <b>${hm(o.until)}</b> まで<br>残り ${countdown(o.until)}</p>
@@ -467,8 +471,8 @@ function sheetDetail(p) {
     ${off ? '' : `<h3 class="h">参加 <span class="num">${p.people.length}</span>${live(p) && p.capacity - p.count - p.offered > 0 ? `<small>あと${p.capacity - p.count - p.offered}人入れます</small>` : ''}</h3>${p.people.length ? names(p.people, 0, p.id) + (p.people.some(x => x.id) ? `<p class="sub lh">ほかの人が遅れるときは、その人のアイコンを押します。</p>` : '') + lateBox(p) : '<p class="sub">まだいません。最初の1人になりませんか?</p>'}
     ${p.myGuests.map(g => `<div class="man"><span><span class="sub">自分のゲスト</span><br><b>${esc(g.name)}</b></span><span class="ops">${tag(g.state === 'confirmed' ? 'confirmed' : 'waiting', GST[g.state])}${live(p) ? `<button class="ib" data-a="askGuestOff" data-g="${g.id}" data-n="${esc(g.name)}" data-id="${p.id}" aria-label="${esc(g.name)}さんを取り消す">${icon('x')}</button>` : ''}</span></div>`).join('')}
     ${p.phase === 'open' && !S.rule.limited && p.myGuests.length < S.guestMax ? `<button class="btn line s gb" data-a="guestForm" data-id="${p.id}">${icon('plus')}ゲストを申請する</button>` : ''}
-    ${p.left.length ? `<h3 class="h">不参加 <span class="num">${p.left.length}</span></h3><div class="dim">${names(p.left)}</div>` : ''}
     ${p.queue.length ? `<h3 class="h">キャンセル待ち <span class="num">${p.queue.length}</span></h3>${names(p.queue, 1)}<p class="note warn">参加できなくなったときは、待っている人のために、LINEでも連絡してください。</p>` : ''}`}
+    ${S.me.staff && p.left.length ? `<h3 class="h">キャンセルした人 <span class="num">${p.left.length}</span></h3><p class="sub">管理者と運営スタッフだけに見えます。</p>${p.left.map(x => `<div class="cl">${avatar(x, 1)}<div><b>${esc(x.name)}</b>${x.guest ? tag('', 'ゲスト') : ''}${x.sameDay ? tag('cancelled', '当日') : ''}<p>${x.reason ? esc(x.reason) : '<span class="sub">理由は答えていません</span>'}</p></div></div>`).join('')}` : ''}
     ${memo(p)}<h3 class="h" id="map">地図</h3>${p.address && p.address !== p.school ? `<p class="sub">${esc(p.address)}</p>` : ''}${mapBox(p)}${live(p) ? `<div class="stack">${share('この練習をLINEで送る', `${head(p)}\n${p.room ? `あと${p.capacity - p.count - p.offered}人参加できます` : 'キャンセル待ちを受け付けています'}`)}</div>` : ''}${S.me.admin ? admBox(p) : ''}`,
   { h: `<button class="ttl" data-a="toMap" aria-label="${esc(place(p))} 地図を見る">${esc(place(p))}${icon('pin')}</button>`, foot: actionBtn(p) });
   if (desk(p)) loadDesk();
@@ -579,6 +583,10 @@ async function load(tab, force) {
   }
   if (tab === 'admin') S.inbox = S.admin.inbox;
   if (S.tab === tab || (tab !== 'me' && tab !== 'admin')) { render(); if (S.tab === 'staff') drawStaff(); }
+  if (tab === 'list' && LINK.p) { // お知らせから開いたときは、その練習を出す
+    const id = S.want = LINK.p, p = find(id); LINK.p = '';
+    if (!p || !live(p) || !p.offers.length) A.detail({ dataset: { id } });
+  }
   popup();
 }
 /** 管理画面を開いたら、次に見そうなキャンセル一覧を先に読んでおく */
@@ -589,7 +597,7 @@ const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify({ v: VERSIO
 const forget = () => { try { localStorage.removeItem(KEEP); } catch (e) { /* 何もしない */ } };
 const recall = uid => { try { const c = JSON.parse(localStorage.getItem(KEEP)); return c && c.v === VERSION && c.uid === uid && c.me.status === 'active' && c.d ? c : null; } catch (e) { return null; } };
 const jst = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
-const takeInfo = d => Object.assign(S, { me: { ...S.me, ...d.me, staff: d.staff }, ver: d.version, rule: d.rule, guestMax: d.guestMax, rejoinMinutes: d.rejoinMinutes, sameDayDays: d.sameDayDays, sameDayLimit: d.sameDayLimit, inbox: d.inbox, offerHours: d.offerHours, offerHoursSameDay: d.offerHoursSameDay, decideTime: d.decideTime });
+const takeInfo = d => Object.assign(S, { me: { ...S.me, ...d.me, staff: d.staff }, ver: d.version, rule: d.rule, friendUrl: d.friendUrl, guestMax: d.guestMax, rejoinMinutes: d.rejoinMinutes, sameDayDays: d.sameDayDays, sameDayLimit: d.sameDayLimit, inbox: d.inbox, offerHours: d.offerHours, offerHoursSameDay: d.offerHoursSameDay, decideTime: d.decideTime });
 function put(p) {
   S.old = { ...S.old, admin: true, me: true }; S.practices = (S.practices || []).map(x => (x.id === p.id ? p : x)); if (S.extra[p.id]) S.extra[p.id] = p; if (S.keep) { S.keep.practices = S.practices; keep(); } render(); if (S.tab === 'admin' || S.tab === 'me') load(S.tab); }
 /** 管理操作の後は、管理画面とメンバー向けの両方を最新にする */
@@ -701,7 +709,9 @@ const A = {
   },
   /** 運営が、ほかの人の遅刻を付ける。先に画面を変え、裏で保存する */
   late(b) {
-    const { e, id } = b.dataset, x = find(id).people.find(v => v.id === e), on = !x.late; if (b.disabled) return; b.disabled = true;
+    const { e, id } = b.dataset, x = find(id).people.find(v => v.id === e), on = !x.late; if (b.disabled) return;
+    if (x.late === 'self') return ask(`${x.name}さんの遅刻を取り消しますか?`, `<p>本人が知らせた遅刻です。${x.note ? `</p><p class="note"><b>${esc(x.note)}</b></p><p>` : ''}まちがえて取り消しても、もう一度アイコンを押すと戻ります。</p>`, '取り消す', 'bad', async () => { const r = await call('staff.late', { entryId: e, on: false }); lateDone(r); sheetDetail(r); toast(`${x.name}さんの「遅れます」を消しました`); }, { back: id });
+    b.disabled = true;
     const show = v => { b.closest('li').classList.toggle('late', v); b.setAttribute('aria-pressed', v); const m = b.querySelector('.lt_'); if (m) m.remove(); if (v) b.querySelector('.fa').insertAdjacentHTML('beforeend', LATE); };
     show(on);
     call('staff.late', { entryId: e, on }).then(r => { lateDone(r); toast(on ? `${x.name}さんに「遅れます」を付けました` : `${x.name}さんの「遅れます」を消しました`); }, er => { show(!on); toast(er.message); }).then(() => { b.disabled = false; });
@@ -819,7 +829,7 @@ const F = {
   },
   async email(d) { const r = await call('email', d); S.page.email = r.email; render(); toast(r.email ? '確認のメールを送りました' : '登録を消しました'); },
   async guest(d, form) { put(await call('guest.apply', { ...d, id: form.dataset.id })); closeSheet(); toast('ゲストを申請しました'); },
-  async settings(d, form) { const v = (c, i) => form.querySelectorAll(c)[i].value; await call('admin.settings', { ...d, useCheckin: form.useCheckin.checked ? 'on' : 'off', usePay: form.usePay.checked ? 'on' : 'off', slots: [...form.querySelectorAll('.sn')].map((x, i) => [x.value.replace(/[,|]/g, ''), v('.ss', i), v('.se', i)].join(',')).join('|') }); await refreshAdmin(); S.st.today = null; toast('設定を保存しました'); },
+  async settings(d, form) { const v = (c, i) => form.querySelectorAll(c)[i].value; await call('admin.settings', { ...d, useCheckin: form.useCheckin.checked ? 'on' : 'off', usePay: form.usePay.checked ? 'on' : 'off', offerLine: form.offerLine.checked ? 'on' : 'off', slots: [...form.querySelectorAll('.sn')].map((x, i) => [x.value.replace(/[,|]/g, ''), v('.ss', i), v('.se', i)].join(',')).join('|') }); await refreshAdmin(); S.st.today = null; toast('設定を保存しました'); },
   async venue(d, form) { await call('admin.saveVenue', { ...d, id: form.dataset.id, noParking: form.elements.noParking.checked }); await refreshAdmin(); closeSheet(); toast('会場を保存しました'); },
 };
 document.addEventListener('click', e => {
@@ -833,6 +843,10 @@ document.addEventListener('change', e => {
   if (k && S.bulk) { if (t.dataset.i !== undefined) S.bulk.items[t.dataset.i][k] = t.type === 'checkbox' ? t.checked : t.value; else S.bulk[k] = t.type === 'checkbox' ? t.checked : t.value; markBulk(); }
   if (t.dataset.c === 'del') { t.checked ? S.del.add(t.value) : S.del.delete(t.value); return delCount(); }
   if (t.dataset.c === 'why') { $('#why-more').hidden = t.value !== 'その他'; return; }
+  if (t.dataset.c === 'pref') {
+    const g = id => ($(id) ? $(id).checked : false); t.disabled = true;
+    return call('prefs', { offerMail: g('#pf-mail'), offerLine: $('#pf-line') ? g('#pf-line') : !!S.page.offerLine }).then(r => { Object.assign(S.page, r); toast(t.checked ? '届くようにしました' : '届かないようにしました'); }, e => { t.checked = !t.checked; toast(e.message); }).then(() => { t.disabled = false; });
+  }
   if (t.dataset.c === 'notify') { t.disabled = true; call('admin.notify', { memberId: t.dataset.id, on: t.checked }).then(() => { const m = S.admin.members.find(x => x.id === t.dataset.id); m.notify = t.checked; render(); toast(t.checked ? `${m.name}さんに届くようにしました` : `${m.name}さんには送りません`); }, x => { t.checked = !t.checked; toast(x.message); }).then(() => { t.disabled = false; }); }
 });
 // 横スワイプで下のメニューを切り替える(画面の端は、LINEの「戻る」と重なるので使わない)
@@ -858,17 +872,23 @@ document.addEventListener('keydown', e => {
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); flushMarks(); } else if (S.me && S.me.status === 'active' && !layer.innerHTML && Date.now() - hiddenAt > 60000) { S.later.clear(); load('list', true).then(() => { if (S.tab === 'me' || S.tab === 'admin') load(S.tab, true); }); } });
 
+/** 住所の後ろに付いた行き先。?tab=me / ?tab=help / ?p=練習ID。LINEで開くと liff.state の中に入ってくる */
+const LINK = (() => {
+  let q = new URLSearchParams(location.search); const st = q.get('liff.state'); if (st) q = new URLSearchParams(st.slice(st.indexOf('?') + 1));
+  const tab = q.get('tab'), p = q.get('p') || ''; return { tab: ['me', 'help'].includes(tab) ? tab : '', p: /^[\w-]{1,40}$/.test(p) ? p : '' };
+})();
 async function start() {
   app.innerHTML = loading; closeSheet();
   Object.assign(S, { me: null, tab: 'list', practices: null, from: '', ym: '', page: null, admin: null, aTab: 'practice', aPast: false, inbox: null, bulk: null, rule: {}, later: new Set(), extra: {}, bye: false, sync: '', old: {}, del: new Set(), st: { mode: 'members', ym: '', filter: 'all', months: {}, edit: '', walk: false } }); marks = new Map();
+  S.tab = LINK.tab || 'list'; LINK.tab = '';
   S.uid = CCB_API.resume ? CCB_API.resume() : '';
   if (S.uid) { // ログイン済みなら、前回の画面を先に出す
     const c = recall(S.uid);
     S.me = c ? c.me : { status: 'active', circle: 'CCB', name: '' };
     if (c) { setNow(jst()); S.practices = c.d.practices; S.from = c.d.from; S.rule = c.d.rule; Object.assign(S, { guestMax: c.d.guestMax, rejoinMinutes: c.d.rejoinMinutes, sameDayDays: c.d.sameDayDays, sameDayLimit: c.d.sameDayLimit, offerHours: c.d.offerHours, offerHoursSameDay: c.d.offerHoursSameDay, decideTime: c.d.decideTime, ver: VERSION, keep: c.d, sync: '更新中' }); const nx = S.practices.find(p => p.date >= today() && p.phase !== 'finished'); S.ym = (nx ? nx.date : today()).slice(0, 7); render(); }
-    return load('list', true);
+    await load('list', true); return S.tab === 'me' && S.practices ? load('me') : undefined;
   }
-  try { const r = await CCB_API.start(); S.me = r.data; S.uid = CCB_API.uid ? CCB_API.uid() : ''; setNow(r.now); render(); if (S.me.status === 'active') load('list'); }
+  try { const r = await CCB_API.start(); S.me = r.data; S.uid = CCB_API.uid ? CCB_API.uid() : ''; setNow(r.now); render(); if (S.me.status === 'active') { await load('list'); if (S.tab === 'me' && S.practices) load('me'); } }
   catch (e) { app.innerHTML = e.code === 'WEB' ? viewWeb() : `<div class="gate"><div class="body"><p class="note bad">${esc(e.message)}</p><div class="stack"><button class="btn" data-a="retry">もう一度試す</button></div></div></div>`; }
 }
 window.CCB_START = start;

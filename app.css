@@ -352,3 +352,10 @@ h4{font-size:18px;margin:20px 0 0;color:var(--sub)}
 .kc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:58px;min-height:58px;font-size:15px;cursor:pointer}.kc input{width:28px;height:28px;margin:0;accent-color:var(--court)}
 .mo{background:var(--mist);border-radius:12px;padding:12px 16px;margin:8px 0 12px}.mo p{display:flex;align-items:baseline;gap:6px;font-size:18px}.mo span{flex:1}.mo b{font-size:28px;line-height:1.4}.mo small{font-size:15px;color:var(--sub)}
 .mr{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+
+/* 1.6: 遅れます=ピンク・説明を1行・キャンセルした人 */
+:root{--late:#C2326E}
+.fg .late .av,.fg .me_.late .av{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--late)}.fa em.lt_{background:var(--late);color:#fff}.lb{background:#FCEBF2}.lb>b{color:var(--late)}.dn em.lt_{color:var(--late)}
+.tag.late_{background:#FCEBF2;color:#A3225A}.lr{display:flex;border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 0 0 4px var(--late);margin:0 3px}
+.legend{flex-wrap:nowrap;gap:4px;padding:12px 2px 0;font-size:14px;white-space:nowrap}.legend>span{gap:4px}.lk{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
+.cl{display:grid;grid-template-columns:42px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.cl .tag{margin-left:8px}.cl p{overflow-wrap:anywhere}
