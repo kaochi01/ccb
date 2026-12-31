@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ケーキそろえ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Mochiy+Pop+One&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d9f5ec,#123f3a);--ck:light-dark(#8fdcc873,#2a7a6e59);--ink:light-dark(#4a1720,#ffeaf0);--case:light-dark(#fff8f4,#6d2347);--cell:light-dark(#ffdfe7,#852f58);--red:light-dark(#d3174a,#ff5c86);--on:light-dark(#fff,#3a0b22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;min-height:500px;background:repeating-linear-gradient(90deg,var(--ck) 0 22px,#0000 22px 44px),repeating-linear-gradient(var(--ck) 0 22px,#0000 22px 44px),var(--bg);color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,h2,b{font-family:"Mochiy Pop One","M PLUS Rounded 1c",sans-serif;font-weight:400}
+svg{display:block;width:100%;height:100%;overflow:visible}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{flex:none;position:relative;z-index:25;background:var(--case);padding:4px 6px}
+.top{max-width:560px;margin:auto;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.logo{display:inline-flex;white-space:nowrap;filter:drop-shadow(0 .07em 0 #b8174a)}
+.logo i{font-style:normal;color:#ff6f9c;-webkit-text-stroke:.24em #fff;paint-order:stroke fill;padding:0 .02em}
+.logo i:nth-child(odd){transform:rotate(-6deg) translateY(-.05em)}.logo i:nth-child(even){transform:rotate(5deg) translateY(.05em)}
+.logo i:nth-child(2){color:#ffb01f}.logo i:nth-child(3){color:#a878f0}.logo i:nth-child(4){color:#35b89a}.logo i:nth-child(5){color:#ff8a2b}.logo i:nth-child(6){color:#4aa3f5}
+h1{margin:0;font-size:clamp(18px,6vw,28px);line-height:1.2}
+.top p{margin:0 2px 0 auto;text-align:right;font-size:12px;line-height:1.1}.top b{font-size:20px;display:block}.top p span b{font-size:13px;display:inline}
+.ic svg{width:24px;height:24px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.800;stroke-linecap:round;stroke-linejoin:round}
+.ic{width:44px;height:44px;border-radius:15px;background:var(--cell);flex:none;font-size:18px;font-weight:800}
+#snd[aria-pressed=true] .no{display:none}
+#use{display:none;gap:6px}.pinch #use{display:flex;animation:pop .3s}.pinch h1{display:none}
+#pop{position:absolute;right:6px;top:calc(100% + 6px);width:170px;padding:8px;border-radius:20px;background:var(--case);box-shadow:0 6px 22px #0004;display:grid;gap:4px}
+#pop button{min-height:48px;display:grid;grid-template-columns:40px 1fr;align-items:center;text-align:start;font-weight:800;border-radius:14px}#pop button:active{background:var(--cell)}#pop b{font-size:20px;text-align:center}
+.use{width:62px!important;background:var(--red)!important;color:var(--on);display:grid;place-items:center;align-content:center;gap:1px;font-size:12px;line-height:1}.use svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
+.use:disabled{opacity:.4;cursor:default}
+</style>
+<header><div class="top"><button class="ic" id="back" aria-label="はじめの画面へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500L7.500 12L15 19.500"/></svg></button><h1 aria-label="ケーキそろえ"><span class="logo" aria-hidden="true"><i>ケ</i><i>ー</i><i>キ</i><i>そ</i><i>ろ</i><i>え</i></span></h1><div id="use"><button class="ic use" id="undo" aria-label="1手戻す。100点使います"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L3.500 8.500L8 13M4 8.500h10a6 6 0 0 1 0 12H9"/></svg>−100</button><button class="ic use" id="swap" aria-label="お皿を入れかえる。200点使います"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10A8.200 8.200 0 0 0 5 7.500M4.500 3v5h5M4 14a8.200 8.200 0 0 0 15 2.500M19.500 21v-5h-5"/></svg>−200</button></div><p><b id="sc" aria-label="スコア">0</b><span id="bl">ベスト <b id="be">0</b></span><span id="prc">練習</span></p><button class="ic" id="more" aria-label="メニュー" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4.500"/></svg></button></div>
+<div id="pop" hidden><button id="snd" aria-pressed="true"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 28V14l11-2.500V25"/><ellipse cx="15" cy="28.500" rx="3.400" ry="2.800" fill="currentColor"/><ellipse cx="26" cy="25.500" rx="3.400" ry="2.800" fill="currentColor"/><g class="no"><path d="M11 10L33 34" stroke="var(--case)" stroke-width="7"/><path d="M11 10L33 34" stroke="var(--red)" stroke-width="3"/></g></svg><span id="st">音 オン</span></button><button id="help"><b>?</b><span>遊び方</span></button></div></header>
+<style>
+main{flex:1;min-height:0;width:100%;max-width:620px;margin:auto;display:flex;padding:9px 6px 0}#stage{flex:1;container-type:size;display:grid;place-items:center;padding-bottom:20px;position:relative;z-index:0}
+#board{--cl:light-dark(#ff9fbb,#5e1c3f);--cl2:light-dark(#f584a5,#4c1532);position:relative;width:min(100cqw - 1px,100cqh*.8,540px);aspect-ratio:4/5;display:grid;grid-template:repeat(5,1fr)/repeat(4,1fr);gap:.4%;padding:1.2%;border-radius:26px;background:linear-gradient(light-dark(#ffdbe5,#8d3562),light-dark(#ffc6d6,#742650));box-shadow:inset 0 3px 0 light-dark(#fff3f7,#b5588a),inset 0 0 0 2px light-dark(#ffe9ef,#994471),inset 0 -5px 8px light-dark(#f28fae88,#3a0b2288),0 5px 0 var(--cl),0 12px 0 var(--cl2)}
+/* 床に落ちる影 */
+#board::after{content:"";position:absolute;z-index:-2;inset:12% -1% -22px;border-radius:40px;background:light-dark(#2f7f6d,#000);opacity:.3;filter:blur(9px)}
+.cell{border-radius:18px;position:relative;padding:0}
+.cell.can{background:light-dark(#ffdfe8,#8e3a64)}.cell.hot{background:light-dark(#ff9dba,#c25c8d)}
+.cell svg,.pl svg{pointer-events:none}
+.pop{animation:pop .22s}@keyframes pop{from{transform:scale(.75)}60%{transform:scale(1.08)}}
+.fly{position:fixed;z-index:20;pointer-events:none}
+.plus{position:fixed;z-index:26;pointer-events:none;font:400 24px "Mochiy Pop One",sans-serif;color:#fff;-webkit-text-stroke:5px #d3174a;paint-order:stroke fill;transform:translate(-50%,-50%);white-space:nowrap}
+.dot{position:fixed;z-index:21;width:11px;height:11px;border-radius:50%;pointer-events:none}
+</style>
+<main><div id="stage"><div id="board"></div></div></main>
+<style>
+footer{flex:none;position:relative;padding:0 8px max(7px,env(safe-area-inset-bottom,0px));width:100%;max-width:536px;margin:auto}
+#hint{position:absolute;z-index:3;left:50%;top:-22px;transform:translateX(-50%);margin:0;white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px #0003;padding:2px 14px;border-radius:14px;background:var(--case);text-align:center;font-size:14px;font-weight:800;min-height:21px}
+#tray{display:grid;grid-template-columns:repeat(3,1fr);border-radius:26px;overflow:hidden;background:light-dark(#8fd6c5,#1d5c54)}
+.pl{height:clamp(82px,17vh,140px);display:grid;place-items:center;touch-action:none}
+.pl svg{height:clamp(78px,16.500vh,134px);width:clamp(78px,16.500vh,134px);max-width:100%;transition:transform .15s}
+.pl.sel:not(.drag) svg{transform:translateY(-5px) scale(1.07)}.pl.drag svg{opacity:.25}
+#un{min-height:44px;border-radius:22px;font-size:15px;font-weight:800}#un span{color:var(--red);margin-left:6px}
+</style>
+<footer><p id="hint" aria-live="polite"></p><div id="tray"></div></footer>
+<style>
+#dlg{position:fixed;inset:0;z-index:40;background:#3a0b22b8;display:none;place-items:center;padding:20px}
+#dlg.open{display:grid}
+#dlg div.box{background:var(--case);border-radius:28px;padding:24px;width:min(100%,360px);text-align:center;max-height:100%;overflow:auto}
+#dlg h2{margin:0 0 8px;font-size:32px;line-height:1.15}#dlg p{margin:0 0 14px;text-align:start}#dlg .c p{text-align:center}
+#dlg .art{width:130px;margin:0 auto 8px}
+#ok{background:var(--red);color:var(--on);min-height:52px;width:100%;border-radius:26px;font-weight:800;font-size:18px}
+#un{width:100%;margin-top:10px;background:var(--cell);min-height:48px}[hidden]{display:none!important}
+#re{min-height:44px;width:100%;margin-top:8px;font-weight:800;text-decoration:underline}
+</style>
+<style>
+#sos{position:fixed;inset:0;z-index:28;pointer-events:none;display:none}
+#sos.open{display:block}
+#sos::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 5px #ff2f5e,inset 0 0 60px #ff2f5ecc;animation:alarm .7s ease-in-out infinite alternate}@keyframes alarm{from{opacity:.25}}
+#sos>div{pointer-events:auto;position:absolute;left:50%;bottom:0;translate:-50%;width:min(100%,480px);padding:14px 12px max(12px,env(safe-area-inset-bottom,0px));background:var(--case);border-radius:30px 30px 0 0;box-shadow:0 -6px 26px #7a123355;text-align:center;animation:rise .45s cubic-bezier(.2,1.500,.4,1)}@keyframes rise{from{transform:translateY(110%)}}
+#sos h2{margin:0;font-size:22px;line-height:1.2;color:var(--red)}
+#sosr{position:relative;display:grid;grid-template-columns:1fr 116px 1fr;align-items:center;margin:2px 0 4px}
+#sosc{position:relative;z-index:1;pointer-events:none;height:116px;animation:shake .28s linear infinite}@keyframes shake{25%{transform:translateX(-2px) rotate(-1.500deg)}75%{transform:translateX(2px) rotate(1.500deg)}}
+#sosc svg{position:relative}
+/* ケーキから左右のボタンへのびる手 */
+.arm{position:absolute;top:58%;width:34px;height:13px;border-radius:8px;background:#ee6fa4}.arm.l{right:calc(50% + 40px);rotate:-8deg}.arm.r{left:calc(50% + 40px);rotate:8deg}
+#sosr button{position:relative;min-height:74px;border-radius:20px;background:var(--red);color:var(--on);font-weight:800;font-size:16px;line-height:1.35;box-shadow:0 4px 0 light-dark(#93092f,#a52c50);animation:offer .8s ease-in-out infinite alternate}@keyframes offer{to{transform:translateY(-5px)}}
+#sosr button small{display:block;font-size:14px}#sosr button:disabled{opacity:.4;animation:none;cursor:default}
+#sosx{min-height:44px;padding:0 20px;font-weight:800;text-decoration:underline}
+</style>
+<div id="sos" role="dialog" aria-labelledby="sosh"><div><h2 id="sosh">あと1マスしかないよ〜！</h2>
+<div id="sosr"><button id="su">1手戻す<small>−100点</small></button><div id="sosc"><i class="arm l"></i><i class="arm r"></i></div><button id="ss">入れかえ<small>−200点</small></button></div><button id="sosx">このままがんばる</button></div></div>
+<div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><div class="box"><div class="art" id="da"></div><h2 id="dt"></h2><div id="db"></div><button id="ok"></button><button id="un" hidden>1手戻して続ける<span>−100点</span></button><button id="re">はじめの画面へ</button></div></div>
+<style>
+#menu{position:fixed;inset:0;z-index:30;background:repeating-linear-gradient(90deg,var(--ck) 0 22px,#0000 22px 44px),repeating-linear-gradient(var(--ck) 0 22px,#0000 22px 44px),var(--bg);display:none;overflow:auto;padding:16px}
+#menu.open{display:grid}
+#menu>div{margin:auto;width:min(100%,420px);text-align:center;background:var(--case);border-radius:32px;padding:20px 16px;box-shadow:0 8px 0 light-dark(#6fc4b0,#0a2a26)}
+#menu h2{margin:0 0 14px;font-size:clamp(38px,12.500vw,52px);line-height:1.15}
+#mart{display:grid;grid-template-columns:3fr 4fr 3fr;align-items:end;max-width:330px;margin:0 auto 10px}
+#mg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr) minmax(0,1fr);gap:9px;align-items:center;margin-top:20px}
+#mg button{font-weight:800;line-height:1.25}
+#mg .sd{min-height:68px;border-radius:20px;background:var(--cell);font-size:14px}#mg small{display:block;margin-top:2px;font-size:12px;font-weight:500}
+#go{min-height:104px;border-radius:32px;background:var(--red);color:var(--on);font-size:23px;box-shadow:0 6px 0 light-dark(#93092f,#a52c50)}#go:active{transform:translateY(4px);box-shadow:0 2px 0 light-dark(#93092f,#a52c50)}
+#mt{margin:18px 0 0;text-wrap:balance;font-size:15px;min-height:23px}#mt b{font-size:19px;margin-left:4px}
+#new,#exit{display:block;min-height:44px;margin:4px auto 0;padding:0 16px;font-weight:800;text-decoration:underline}
+#mg .ask{background:light-dark(#ffb9cd,#a53f70)}
+</style>
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="mh"><div><div id="mart"></div><h2 id="mh" aria-label="ケーキそろえ"><span class="logo" aria-hidden="true"><i>ケ</i><i>ー</i><i>キ</i><i>そ</i><i>ろ</i><i>え</i></span></h2>
+<div id="mg"><button class="sd" data-l="0">かんたん<small>練習</small></button><button id="go"></button><button class="sd" data-l="2">むずかしい<small>+500</small></button></div>
+<p id="mt" aria-live="polite"></p><button id="new" data-l="3">はじめから</button><button id="exit" hidden>ミニゲーム一覧へ戻る</button></div></div>
+<script>
+/* CCBのアプリの中で開いたときだけ、点数を渡して、出口のボタンを出す */
+const CCB=parent!==window?m=>parent.postMessage({cake:1,...m},'*'):null;
+if(CCB)window.cakeExit=()=>CCB({type:'exit'});
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),W=4,H=5,N=W*H;
+const wait=t=>new Promise(r=>setTimeout(r,t)),slow=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* 味: 上の色・側面の色・飾り(形でも見分けられる) */
+const F=[
+ ['#ffb0d0','#ee6fa4','#fff','<path d="M0-8C10-12 13 0 0 10C-13 0-10-12 0-8Z" fill="#ff4766"/><path d="M-4-2v1M4-2v1M0 3v1" stroke="#ffe0a8" stroke-width="1.700" stroke-linecap="round"/><path d="M-7-9Q-3-5 0-8Q3-5 7-9Q3-13 0-11Q-3-13-7-9Z" fill="#62c46a"/>','smile'],
+ ['#c48a63','#8a5233','#fff3e2','<g transform="rotate(12)"><rect x="-8.500" y="-9" width="17" height="18" rx="3.500" fill="#6f3d25"/><g fill="#94593a"><rect x="-6.500" y="-7" width="5.800" height="6.200" rx="1.500"/><rect x=".7" y="-7" width="5.800" height="6.200" rx="1.500"/><rect x="-6.500" y=".8" width="5.800" height="6.200" rx="1.500"/><rect x=".7" y=".8" width="5.800" height="6.200" rx="1.500"/></g><path d="M-5.500-5.500h2M1.700-5.500h2" stroke="#d6a07e" stroke-width="1.200" stroke-linecap="round"/></g>','wink'],
+ ['#a5d63f','#6a9c1c','#fffdf0','<circle r="9" fill="#fff"/><path d="M-5-7L-8-13Q-3-13-1-8ZM5-7L8-13Q3-13 1-8Z" fill="#6cb554"/><circle cx="-3.500" cy="1" r="4.200" fill="#a8465a"/><circle cx="4" cy="1" r="4.200" fill="#bd5a6c"/>','sleep'],
+ ['#fff07a','#ecc51f','#fff','<circle r="10" fill="#ffc21a"/><circle r="7.800" fill="#fff6bd"/><path d="M0-6V6M-5.200-3L5.200 3M-5.200 3L5.200-3" stroke="#ffc21a" stroke-width="2" stroke-linecap="round"/>','open'],
+ ['#cfa8ff','#9260dc','#fff','<circle cx="-5" cy="3" r="5.600" fill="#5b5bc4"/><circle cx="5" cy="3" r="5.600" fill="#5b5bc4"/><circle cy="-4" r="5.600" fill="#7776e0"/><circle cx="-2" cy="-6" r="1.600" fill="#fff"/><circle cx="-7" cy="1" r="1.300" fill="#fff"/>','cat'],
+ ['#6dbcff','#2f82d6','#fff','<path d="M0-10L3-3.500L10-3L4.600 2L6.300 9L0 5.500L-6.300 9L-4.600 2L-10-3L-3-3.500Z" fill="#ffd84a" stroke="#ffd84a" stroke-width="3.500" stroke-linejoin="round"/><path d="M-3-3L-1-6" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/>','open'],
+ ['#ff8a2b','#cf5a06','#fff','<g fill="#fff"><circle cy="-6" r="4.500"/><circle cx="5.700" cy="-1.800" r="4.500"/><circle cx="3.500" cy="5" r="4.500"/><circle cx="-3.500" cy="5" r="4.500"/><circle cx="-5.700" cy="-1.800" r="4.500"/></g><circle r="3.600" fill="#ffd23d"/>','wink']];
+const P=(r,a)=>[50+r*Math.cos(a),46+r*Math.sin(a)],rad=i=>(-90+60*i)*Math.PI/180;
+/* 角の丸いピース。中心から少し離して、となりとすき間をあける */
+const wedge=i=>{const m=rad(i+.5),o=[50+4.2*Math.cos(m),46+4.2*Math.sin(m)],q=(R,t)=>{const p=P(R,rad(i+t));return p.map(v=>v.toFixed(2))};return`M${o.map(v=>v.toFixed(2))}L${q(41,.09)}A41 41 0 0 1 ${q(41,.91)}Z`};
+const WD=[0,1,2,3,4,5].map(wedge),MID=[0,1,2,3,4,5].map(i=>P(36,rad(i+.5))),FP=[0,1,2,3,4,5].map(i=>P(20.500,rad(i+.5)));
+const cream=(f,i)=>[.17,.39,.61,.83].map(t=>{const p=P(39,rad(i+t));return`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5.200" fill="${F[f][2]}"/>`}).join('');
+/* 味ごとに表情がちがう */
+const K='#5a2430',eye=x=>`<circle cx="${x}" cy="-1" r="1.900" fill="${K}"/><circle cx="${x-.6}" cy="-1.700" r=".65" fill="#fff"/>`,arc=(x,d)=>`<path d="M${x-1.900} -.8q1.900 ${d} 3.800 0" fill="none" stroke="${K}" stroke-width="1.200" stroke-linecap="round"/>`,mouth='<path d="M-1.800 1.300Q0 3.500 1.800 1.300" fill="none" stroke="#5a2430" stroke-width="1.200" stroke-linecap="round"/>';
+const LOOK={worry:`<path d="M-6.200-3.200L-2.800-4.900M6.200-3.200L2.800-4.900" stroke="${K}" stroke-width="1" stroke-linecap="round"/>`+eye(-4)+eye(4)+'<path d="M-2.400 3Q-1.200 1.400 0 2.700Q1.200 4 2.400 2.400" fill="none" stroke="#5a2430" stroke-width="1" stroke-linecap="round"/><path d="M-5.400 1.100Q-6.700 3.400-5.400 3.900Q-4.100 3.400-5.400 1.100Z" fill="#6cc4ff"/><path d="M8.600-7.500Q6.600-4.200 8.600-3.500Q10.600-4.200 8.600-7.500Z" fill="#6cc4ff" stroke="#fff" stroke-width=".4"/>',smile:eye(-4)+eye(4)+mouth,wink:eye(-4)+arc(4,-2.600)+mouth,sleep:arc(-4,2.400)+arc(4,2.400)+'<circle cy="2.200" r="1.100" fill="#5a2430"/>',open:eye(-4)+eye(4)+'<path d="M-2 1.200H2Q1.800 4.200 0 4.200Q-1.800 4.200-2 1.200Z" fill="#d8415f" stroke="#5a2430" stroke-width=".8" stroke-linejoin="round"/>',cat:eye(-4)+eye(4)+'<path d="M-2.600 1.500Q-1.300 3.300 0 1.500Q1.300 3.300 2.600 1.500" fill="none" stroke="#5a2430" stroke-width="1.100" stroke-linecap="round"/>'};
+const smile=(x,y,k,f,look=F[f][4])=>`<g transform="translate(${x} ${y}) scale(${k})"><ellipse cx="-6.600" cy="2" rx="2" ry="1.400" fill="#ff7d9c" opacity=".75"/><ellipse cx="6.600" cy="2" rx="2" ry="1.400" fill="#ff7d9c" opacity=".75"/>${LOOK[look]}</g>`;
+const side=(f,i)=>[7,3.500].map(d=>`<path d="${WD[i]}" transform="translate(0 ${d})" fill="${F[f][1]}" stroke="${F[f][1]}" stroke-width="5" stroke-linejoin="round"/>`).join('');
+const top_=(f,i)=>`<path d="${WD[i]}" fill="${F[f][0]}" stroke="${F[f][0]}" stroke-width="5" stroke-linejoin="round"/>${cream(f,i)}`,deco=(f,i)=>`<g transform="translate(${MID[i]}) scale(.92)">${F[f][3]}</g>`;
+const face=(f,i)=>top_(f,i)+deco(f,i)+smile(...FP[i],1,f);
+const svg=s=>`<svg viewBox="0 0 100 100" aria-hidden="true">${s}</svg>`;
+const dish='<circle cx="50" cy="52" r="48" fill="#c98a9c" opacity=".45"/><circle cx="50" cy="49" r="48" fill="#fff"/><circle cx="50" cy="49" r="42.500" fill="none" stroke="#f1e6ea" stroke-width="1"/>';
+const draw=p=>svg(dish+p.map((f,i)=>f<0?'':side(f,i)).join('')+p.map((f,i)=>f<0?'':face(f,i)).join(''));
+/* 完成したホール: 切れ目が消えて、大きな顔になる */
+const whole=(f,look)=>svg(dish+`<circle cx="50" cy="53" r="43.500" fill="${F[f][1]}"/><circle cx="50" cy="46" r="43.500" fill="${F[f][0]}"/>`+[0,1,2,3,4,5].map(i=>cream(f,i)).join('')+[0,1,2,3,4,5].map(i=>deco(f,i)).join('')+smile(50,47,2.300,f,look));
+
+/* ルール */
+const cnt=(p,f)=>p.filter(x=>x===f).length,free=p=>cnt(p,-1),kinds=p=>[...new Set(p.filter(x=>x>=0))];
+const NB=[...Array(N)].map((_,c)=>{const x=c%W,r=[];if(x)r.push(c-1);if(x<W-1)r.push(c+1);if(c>=W)r.push(c-W);if(c<N-W)r.push(c+W);return r});
+/* 次の移動を選ぶ。同じ味の枚数の二乗和が必ず増える移動だけなので無限に続かない。
+   上下左右でとなり合うお皿どうしで、同じ味だけを空いた所へ動かす。ちがう味は動かさない。はなれたお皿は動かさない */
+function best(B){let m=null;const pairs=[];
+ for(let a=0;a<N;a++)if(B[a])for(const b of NB[a])if(B[b])pairs.push([a,b]);
+ for(const[a,b]of pairs)for(const f of kinds(B[a])){
+  const x=cnt(B[a],f),y=cnt(B[b],f);if(!y)continue;
+  const k=Math.min(x,free(B[b]));if(!k||k<=x-y)continue;
+  const pure=kinds(B[b]).length===1,full=pure&&y+k===6;
+  let s=y+k;if(pure)s+=20;if(full)s+=100;if(k===x&&kinds(B[a]).length===1)s+=15;
+  if(!full&&NB[a].some(c=>c!==b&&B[c]&&cnt(B[c],f)))s-=40;
+  if(!m||s>m.s)m={a,b,f,k,s}}
+ return m}
+/* 移動を盤面に反映し、どのピースがどこへ動いたかを返す */
+function apply(B,m){const A=B[m.a],go=[];
+ const take=(p,f)=>{const i=p.lastIndexOf(f);p[i]=-1;return i};
+ for(let n=0;n<m.k;n++)go.push({f:m.f,from:m.a,to:m.b,i:take(A,m.f)});
+ for(const g of go){const p=B[g.to];let j=p.findIndex((v,q)=>v<0&&(p[(q+1)%6]===g.f||p[(q+5)%6]===g.f));g.j=j<0?p.indexOf(-1):j;p[g.j]=g.f}
+ return go}
+/* 難しさ: n=はじめのお皿 f=はじめの味の数 s=はじめの持ち点。1ホールの点は共通 */
+const LV=[{t:'かんたん',n:4,f:5,s:0},{t:'ふつう',n:7,f:6,s:0},{t:'むずかしい',n:10,f:7,s:500},
+ {t:'自分で置く',n:0,f:6,s:0}],OWN=3,UNDO=100,SWAP=200;
+const flav=(d,l)=>Math.min(F.length,LV[l].f+Math.floor(d/(l?8:15)));
+const R=n=>Math.floor(Math.random()*n);
+function make(d,B,l){const n=flav(d,l),on=[...new Set((B||[]).filter(Boolean).flatMap(kinds))],q=Math.random(),k=q<.18?1:q<.65?2:3;
+ const t=Math.max(k,2+R(4)),ks=[];while(ks.length<k){const f=on.length&&Math.random()<.4?on[R(on.length)]:R(n);if(!ks.includes(f))ks.push(f)}
+ const c=ks.map(()=>1);for(let i=k;i<t;i++)c[R(k)]++;
+ const p=ks.flatMap((f,i)=>Array(c[i]).fill(f));while(p.length<6)p.push(-1);return p}
+/* mode r=おまかせ(ランダムに置いてある) m=自分で置く(空のテーブル・0点から。難しさは選ばない) */
+function fresh(mode,l){const B=Array(N).fill(null),n=LV[l].n;
+ if(mode==='r'){let k=0,t=0;while(k<n&&t++<4000){const c=R(N);if(B[c])continue;B[c]=make(0,null,l);if(best(B)&&t<3000)B[c]=null;else k++}}
+ return{B,T:[0,1,2].map(()=>make(0,B,l)),sc:LV[l].s,done:0,over:0,mode,l,b0:best_}}
+
+/* 画面 */
+let D=null,S,best_=0,sel=-1,busy=false,prev=null,sound=true,dlgDo=null;
+const board=$('board'),tray=$('tray');
+board.innerHTML=[...Array(N)].map((_,i)=>`<button class="cell" data-c="${i}"></button>`).join('');
+tray.innerHTML=[0,1,2].map(i=>`<button class="pl" data-t="${i}" aria-label="お皿${i+1}"></button>`).join('');
+const cells=[...board.children],pls=[...tray.children];
+const cell=c=>{cells[c].innerHTML=S.B[c]?draw(S.B[c]):'';cells[c].setAttribute('aria-label',`${Math.floor(c/W)+1}行${c%W+1}列 ${S.B[c]?'お皿あり':'空き'}`)};
+/* 操作の説明は、はじめて置くまで。準備中の残り枚数だけは毎回出す */
+let seen=false;
+/* 空きが残り1マスになったら、戻す・入れかえのボタンを出す */
+const pinch=()=>!S.over&&!busy&&S.B.filter(p=>!p).length===1&&(canUndo()||S.sc>=SWAP);
+const say=t=>{const h=$('hint');t=t||(pinch()?'ピンチ！ 上のボタンも使えるよ':seen?'':sel>=0&&!D?'置きたいマスをタップ':'お皿をドラッグしてマスに置こう');h.textContent=t;h.hidden=!t};
+function ui(){
+ $('sc').textContent=S.sc.toLocaleString();best_=S.l&&S.done?Math.max(S.b0,S.sc):S.b0; /* 1ホールも作らずに持ち点だけでは記録にしない。かんたんは練習なので残さない */$('bl').hidden=!S.l;$('prc').hidden=!!S.l;$('be').textContent=best_.toLocaleString();
+ pls.forEach((e,i)=>e.classList.toggle('sel',sel===i));
+ /* タップで選んだときだけ、置けるマスをうっすら見せる。ドラッグ中は指の下の1マスだけ */
+ cells.forEach((e,i)=>e.classList.toggle('can',sel>=0&&!D&&!S.B[i]));
+ document.querySelector('.top').classList.toggle('pinch',pinch());$('undo').disabled=!canUndo();$('swap').disabled=busy||S.sc<SWAP;sosCheck();say()}
+const canUndo=()=>!busy&&prev&&JSON.parse(prev).sc>=UNDO;
+function drawTray(){pls.forEach((e,i)=>e.innerHTML=draw(S.T[i]))}
+/* 置いた分を詰めて、右から新しいお皿が流れてくる */
+function flow(t){S.T.splice(t,1);S.T.push(make(S.done,S.B,S.l));drawTray();if(slow)for(let i=t;i<3;i++)pls[i].firstChild.animate([{translate:pls[i].offsetWidth+'px 0'},{translate:'-6px 0',offset:.8},{translate:'0 0'}],{duration:320,easing:'ease-out'})}
+function all(){cells.forEach((_,i)=>cell(i));drawTray();ui()}
+function save(){try{localStorage.setItem('cake-v1',JSON.stringify({S,best:best_,sound,seen,rep}))}catch{}}
+
+let ac;function beep(f,t=.12,d=0,v=.12){if(!sound)return;try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+d;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}catch{}}
+
+async function move(m){const box=c=>cells[c].firstChild.getBoundingClientRect(),R_={[m.a]:box(m.a),[m.b]:box(m.b)},go=apply(S.B,m);
+ for(const c of[m.a,m.b]){const p=[...S.B[c]];go.forEach(g=>{if(g.to===c)p[g.j]=-1});cells[c].innerHTML=draw(p)}
+ await Promise.all(go.map(({f,from,to,i,j},n)=>{const ra=R_[from],rb=R_[to],e=document.createElement('div');e.className='fly';e.style.cssText=`left:${ra.left}px;top:${ra.top}px;width:${ra.width}px;height:${ra.height}px;transform-origin:50% 46%`;
+  e.innerHTML=svg(side(f,i)+face(f,i));document.body.append(e);
+  let d=(j-i)*60;if(d>180)d-=360;if(d<-180)d+=360;const x=rb.left-ra.left,y=rb.top-ra.top;beep(420+60*n,.08,n*.08,.07);
+  return e.animate([{transform:'none'},{transform:`translate(${x/2}px,${y/2-14}px) rotate(${d/2}deg) scale(1.15)`},{transform:`translate(${x}px,${y}px) rotate(${d}deg)`}],{duration:slow?430:1,delay:slow?n*80:0,easing:'ease-in-out',fill:'both'}).finished.then(()=>e.remove(),()=>e.remove())}));
+ cell(m.a);cell(m.b)}
+async function finish(c,combo){const f=S.B[c][0],pt=100*combo,r=cells[c].getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+ S.done++;S.sc+=pt;[523,659,784,1047].forEach((q,i)=>beep(q*(1+.06*(combo-1)),.2,i*.06));
+ const t=document.createElement('div');t.className='plus';t.textContent=combo>1?`${combo}コンボ +${pt}`:`+${pt}`;t.style.cssText=`left:${Math.min(innerWidth-80,Math.max(80,x))}px;top:${r.top-4}px`;document.body.append(t);
+ t.animate([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 -10px',offset:.25},{opacity:0,translate:'0 -50px'}],{duration:900}).finished.finally(()=>t.remove());
+ cells[c].innerHTML=whole(f);cells[c].style.zIndex=5;if(slow){for(let i=0;i<12;i++){const d=document.createElement('i'),a=i/12*6.283,q=r.width*(.7+Math.random()*.4);d.className='dot';d.style.cssText=`left:${x-5}px;top:${y-5}px;background:${[F[f][0],F[f][1],'#fff'][i%3]}`;document.body.append(d);
+   d.animate([{transform:'scale(1)'},{transform:`translate(${q*Math.cos(a)}px,${q*Math.sin(a)}px) scale(.2)`}],{duration:600,easing:'ease-out'}).finished.finally(()=>d.remove())}
+  await cells[c].firstChild.animate([{transform:'scale(.9)'},{transform:'scale(1.28)',offset:.12},{transform:'scale(1.18) rotate(-7deg)',offset:.28},{transform:'scale(1.2) rotate(7deg)',offset:.46},{transform:'scale(1.18) rotate(-6deg)',offset:.64},{transform:'scale(1.22)',offset:.84},{transform:'scale(0)'}],{duration:1600,easing:'ease-in-out',fill:'forwards'}).finished}
+ S.B[c]=null;cells[c].style.zIndex='';cell(c);ui()}
+async function settle(){let combo=0,m,n=0;
+ const clear=async()=>{for(let c=0;c<N;c++){const p=S.B[c];if(!p)continue;if(free(p)===6){S.B[c]=null;cell(c)}else if(!free(p)&&kinds(p).length===1)await finish(c,++combo)}};
+ await clear();
+ while((m=best(S.B))&&n++<200){await move(m);await wait(slow?110:0);await clear()}}
+async function place(t,c){if(busy||!S.T[t]||S.B[c])return;
+ prev=JSON.stringify(S);busy=true;S.moved=1;seen=true;sel=-1;S.B[c]=S.T[t];flow(t);cell(c);ui();beep(300,.08);
+ cells[c].classList.add('pop');setTimeout(()=>cells[c].classList.remove('pop'),230);
+ await settle();
+ busy=false;ui();check()}
+function check(){S.over=S.B.every(Boolean)?2:0;ui();save();if(S.over){tell();result()}}
+/* アプリに渡す: 作ったホール(5つずつ。渡した分は数えない)と、ベスト */
+let rep=0;
+function tell(){if(!CCB)return;const n=Math.max(0,Math.floor((S.done-rep)/5)*5);rep+=n;save();CCB({type:'score',holes:n,score:best_})}
+function result(){open_('おしまい',`<div class="c"><p>置けるマスがなくなりました。<br>${LV[S.l].t}・スコア ${S.sc.toLocaleString()}<br>${S.l?'ベスト '+best_.toLocaleString():'練習なので、記録には残りません。'}</p><p id="kk" hidden></p></div>`,'もう一度遊ぶ',draw([0,3,1,2,4,5]),restart,1)}
+function restart(){S=fresh(S.mode,S.l);sel=-1;prev=null;rep=0;all();save()}
+/* はじめの画面 */
+let asked=-1;
+const resume=()=>S&&!S.over&&S.moved;
+function menu(){const c=resume();asked=-1;
+ $('go').innerHTML=c?`つづきから<small>${S.l===OWN?'':LV[S.l].t+'・'}${S.sc.toLocaleString()}点</small>`:'スタート';
+ $('new').hidden=!c;$('mt').innerHTML=`ベスト<b>${best_.toLocaleString()}</b>`;
+ document.querySelectorAll('#mg .sd').forEach(b=>b.classList.remove('ask'));$('menu').classList.add('open')}
+/* 途中のゲームがあるときに左右を押したら、消える前に1度たしかめる */
+function pick(l,b){if(b.className==='sd'&&resume()&&asked!==l){asked=l;document.querySelectorAll('#mg .sd').forEach(x=>x.classList.toggle('ask',x===b));$('mt').textContent='もう一度押すと、途中のゲームは消えます。';return}
+ $('menu').classList.remove('open');S={mode:l===OWN?'m':'r',l};restart();beep(523,.15)}
+$('mart').innerHTML=[4,0,3].map(f=>whole(f)).join('');
+/* アプリ側が window.cakeExit に「閉じる」処理を入れると、出口のボタンが出る */
+if(typeof window.cakeExit==='function')$('exit').hidden=false;
+$('menu').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='exit')window.cakeExit();
+ else if(b.id==='go'){if(resume()){$('menu').classList.remove('open');ui();beep(523,.15)}else pick(OWN,b)}
+ else pick(+b.dataset.l,b)};
+function open_(t,b,ok,art,fn,re){$('dt').textContent=t;$('db').innerHTML=b;$('ok').textContent=ok;$('da').innerHTML=art;$('re').hidden=!re;$('un').hidden=!(S.over&&canUndo());dlgDo=fn;$('dlg').classList.add('open');$('ok').focus({preventScroll:true})}
+$('ok').onclick=()=>{$('dlg').classList.remove('open');const f=dlgDo;dlgDo=null;f&&f()};
+$('re').onclick=()=>{$('dlg').classList.remove('open');dlgDo=null;menu()};
+$('help').onclick=()=>{pop_(false);open_('遊び方','<p>お皿をテーブルに置くと、上下左右のお皿から同じ味が集まります。6ピースで1ホール完成。続けて完成するとコンボです。</p><p>マスが全部うまると終わりです。空きが残り1マスになると、点数を使うボタンが出ます。</p>','とじる',draw([0,0,0,3,3,1]),null,0)};
+const pop_=o=>{$('pop').hidden=!o;$('more').setAttribute('aria-expanded',o)};
+$('more').onclick=()=>pop_($('pop').hidden);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#pop,#more'))pop_(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')pop_(false)});
+/* 戻る: 遊んでいる途中は保存して、はじめの画面へ */
+$('back').onclick=async()=>{while(busy)await wait(60);if(S.over||$('menu').classList.contains('open'))return;stop();sel=-1;ui();save();tell();sos(false);alarm=false;menu()};
+$('snd').onclick=()=>{sound=!sound;sndUi();save();beep(600)};
+const sndUi=()=>{$('snd').setAttribute('aria-pressed',sound);$('st').textContent=sound?'音 オン':'音 オフ'};
+function undo(){if(!canUndo())return;S=JSON.parse(prev);S.sc-=UNDO;prev=null;sel=-1;beep(330,.15);all();save();lose($('undo'),UNDO)}
+$('undo').onclick=undo;
+/* 緊急事態: 残り1マスになった瞬間に1回だけ、困ったケーキがボタンを差し出す */
+$('sosc').insertAdjacentHTML('beforeend',whole(0,'worry'));
+const sos=o=>$('sos').classList.toggle('open',o);
+$('sosx').onclick=()=>sos(false);$('su').onclick=()=>{sos(false);undo()};$('ss').onclick=()=>{sos(false);$('swap').click()};
+let alarm=false;
+function sosCheck(){if(busy)return;const p=pinch()&&!$('menu').classList.contains('open');if(!p)sos(false);
+ else if(!alarm){$('su').disabled=!canUndo();$('ss').disabled=S.sc<SWAP;sos(true);[880,660,880,660].forEach((q,i)=>beep(q,.16,i*.17))}
+ alarm=p}
+$('swap').onclick=()=>{if(busy||S.sc<SWAP)return;S.sc-=SWAP;S.moved=1;prev=null;sel=-1;S.T=S.T.map(()=>make(S.done,S.B,S.l));beep(500);drawTray();
+ if(slow)pls.forEach((e,i)=>e.firstChild.animate([{transform:'scale(.2) rotate(-90deg)'},{transform:'none'}],{duration:300,delay:i*60,easing:'ease-out',fill:'backwards'}));ui();save();lose($('swap'),SWAP)};
+$('un').onclick=()=>{$('dlg').classList.remove('open');dlgDo=null;undo()};
+/* 使った点数がふわっと出る */
+function lose(e,n){const q=e.getBoundingClientRect(),t=document.createElement('div');t.className='plus';t.textContent='−'+n;t.style.cssText=`left:${Math.min(innerWidth-50,q.left+q.width/2)}px;top:${q.top+24}px`;document.body.append(t);t.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -46px'}],{duration:900}).finished.finally(()=>t.remove())}
+board.onclick=e=>{const b=e.target.closest('.cell');if(!b||busy)return;const c=+b.dataset.c;
+ if(sel>=0)place(sel,c)};
+
+/* ドラッグ */
+let skip=false;
+const over=(x,y)=>cells.findIndex(e=>{const r=e.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
+const stop=()=>{if(!D)return;D.g?.remove();D.e.classList.remove('drag');cells.forEach(e=>e.classList.remove('hot'));D=null};
+pls.forEach((e,t)=>{
+ e.onclick=()=>{if(skip){skip=false;return}if(busy||!S.T[t])return;sel=sel===t?-1:t;ui()};
+ e.onpointerdown=v=>{if(busy||!S.T[t]||D||v.button)return;skip=false;D={t,e,id:v.pointerId,x:v.clientX,y:v.clientY,c:-1,up:v.pointerType==='mouse'?0:55};try{e.setPointerCapture(v.pointerId)}catch{}};
+ e.onpointermove=v=>{if(!D||v.pointerId!==D.id)return;
+  if(!D.g){if(Math.hypot(v.clientX-D.x,v.clientY-D.y)<7)return;const w=cells[0].getBoundingClientRect().width;sel=t;ui();D.g=document.createElement('div');D.g.className='fly';D.w=w;D.g.style.cssText=`left:0;top:0;width:${w}px;height:${w}px`;D.g.innerHTML=draw(S.T[t]);document.body.append(D.g);e.classList.add('drag')}
+  const x=v.clientX,y=v.clientY-D.up;D.g.style.transform=`translate(${x-D.w/2}px,${y-D.w/2}px)`;
+  const c=over(x,y);D.c=c>=0&&!S.B[c]?c:-1;cells.forEach((q,i)=>q.classList.toggle('hot',i===D.c))};
+ e.onpointerup=v=>{if(!D||v.pointerId!==D.id)return;const{g,c}=D;stop();if(g){skip=true;setTimeout(()=>skip=false,60);sel=-1;if(c>=0)place(t,c);else ui()}};
+ e.onpointercancel=()=>{stop();sel=-1;ui()}});
+
+/* アプリからの返事: 前のベストと、もらったかけら */
+if(CCB)addEventListener('message',e=>{if(e.source!==parent||!e.data)return;const d=e.data;
+ if(d.best>0&&S){S.b0=Math.max(S.b0||0,d.best);ui();save();if($('menu').classList.contains('open'))menu()}
+ const k=$('kk');if(d.got>0&&k){k.textContent=`かけらを${d.got}こもらいました`+(d.bonus?`（最高記録のおまけ +${d.bonus}）`:'');k.hidden=false}});
+
+function start(){let v=null;try{v=JSON.parse(localStorage.getItem('cake-v1'))}catch{}
+ if(v&&v.S&&Array.isArray(v.S.B)&&v.S.B.length===N){best_=v.best||0;sound=v.sound!==false;seen=!!v.seen;rep=v.rep||0;const o=v.S;
+  S={B:o.B,T:[0,1,2].map(i=>o.T&&o.T[i]||make(o.done||0,o.B,o.l??1)),sc:o.sc||0,done:o.done||0,over:o.B.every(Boolean)?2:0,mode:o.mode||'r',l:o.l??1,moved:o.moved||(o.sc?1:0),b0:o.b0??best_}}else S=fresh('r',1);
+ sndUi();all();menu();if(CCB)CCB({type:'ready'})}
+start();
+window.__cake={LV,apply,NB,whole,draw,best,make,fresh,cnt,free,kinds,get S(){return S},get busy(){return busy}};
+}
+</script></body></html>
