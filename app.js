@@ -21,9 +21,11 @@ const PATHS = {
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const COURT = '<svg class="court" viewBox="0 0 220 300" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M10 10h200v280H10zM25 10v280M195 10v280M10 28h200M10 272h200M10 104h200M10 196h200M110 10v94M110 196v94"/><path d="M2 150h216" stroke-dasharray="4 4"/></svg>';
 /** SERVER は、この画面に必要なGoogle側の版。gas/01_Schema.gs の APP_VERSION と必ずそろえる。画面だけ直したときは VERSION だけを上げる */
-const VERSION = '6.2', SERVER = '4.2', UPDATED = '2027年1月2日';
+const VERSION = '6.4', SERVER = '4.4', UPDATED = '2027年1月2日';
 /** 変わった所。画面を入れ替えたあと、管理者がはじめて開いたときに、管理者のベルへ1回だけ出す(バージョンを上げるたびに、ここも書き直す) */
 const NEWS = {
+  '6.4': ['練習を手動で中止にするとき、理由をボタンで選ぶようにしました。統計の「中止」に、理由ごとの回数が出ます'],
+  '6.3': ['「管理」→「練習」に「記録と統計」を足しました。いつ・どこで・だれが来たかの記録、学校や区ごとの埋まり具合、中止、お金、次へのヒントが見られます(管理者だけ)', 'サークルの代表を1人選べます。代表は、練習の記録に「覚え書き」を書けます', '会場に「区」を足しました。住所から自動で入ります', 'メンバーの並び順に「ゲスト申請が多い」と、キャンセルの「満員のあと」を足しました'],
   '6.2': ['練習の「履歴」は、押したときだけ開くようにしました', 'メンバーの並び順に「入った順」を足しました。入った日も見られます', 'メンバーの「キャンセルが多い順」で、当日キャンセルだけでも数えられます', 'メンバーの回数を、年ごとと累計で見られます'],
   '6.1': ['練習を開くと、だれが参加して、だれがキャンセルしたかの「履歴」が見られます(みんなに見えます)', 'マイページに「キャンセル待ちの練習」を出しました。「待ちをやめる」もここで押せます', 'キャンセル待ちで、「この時間まで空きがなければやめる」を選べます', 'メンバーの並び順に「キャンセルが多い順」を足しました', '「管理」の「設定」を、4つに分けて整理しました', '「使い方」に「ほかのサークルで使いたい方へ」を足しました', 'バージョンが変わると、変わった所がこのベルに出ます'],
 };
@@ -200,21 +202,23 @@ function drawStaff() { const b = $('#stf'); if (b) b.innerHTML = S.st.mode === '
 const MSORT = 'ccb.msort', nameGroup = n => (/^[ぁ-ゖァ-ヺー]/.test(n) ? 0 : /^[\u3400-\u9fff々]/.test(n) ? 1 : /^[a-z]/i.test(n) ? 2 : 3), nameKey = m => (m.name || '').normalize('NFKC').trim().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).toLowerCase();
 const byName = (a, b) => { const x = nameKey(a), y = nameKey(b); return nameGroup(x) - nameGroup(y) || (x < y ? -1 : x > y ? 1 : 0); };
 /* 並び順(MSORT)・キャンセルの数え方(MCAN: 空=全部 / day=当日だけ)・入った順の向き(MJOIN: 空=古い順 / new)・回数の年(S.mYear: 西暦 / all=累計) */
-const MCAN = 'ccb.mcan', MJOIN = 'ccb.mjoin', mYear = () => S.mYear || today().slice(0, 4);
-const cnt = m => { const z = { joined: 0, cancels: 0, sameDay: 0 }, y = mYear(); return !m.years ? m.count || z : y !== 'all' ? m.years[y] || z : sumCnt(m.years); };
-const sumCnt = ys => Object.values(ys).reduce((a, c) => ({ joined: a.joined + c.joined, cancels: a.cancels + c.cancels, sameDay: a.sameDay + c.sameDay }), { joined: 0, cancels: 0, sameDay: 0 });
+const MCKEY = { day: 'sameDay', after: 'after' }, MCAN = 'ccb.mcan', MJOIN = 'ccb.mjoin', mYear = () => S.mYear || today().slice(0, 4);
+/** 「満員のあと」は管理者だけ。運営スタッフには数が届かない */
+const mcan = () => { const k = mem.get(MCAN); return k === 'after' && S.tab === 'staff' ? null : k; };
+const cnt = m => { const z = { joined: 0, cancels: 0, sameDay: 0, guests: 0, came: 0 }, y = mYear(); return !m.years ? m.count || z : y !== 'all' ? m.years[y] || z : sumCnt(m.years); };
+const sumCnt = ys => Object.values(ys).reduce((a, c) => ({ joined: a.joined + c.joined, cancels: a.cancels + c.cancels, sameDay: a.sameDay + c.sameDay, guests: a.guests + (c.guests || 0), came: a.came + (c.came || 0), after: (a.after || 0) + (c.after || 0), afterIn: (a.afterIn || 0) + (c.afterIn || 0) }), { joined: 0, cancels: 0, sameDay: 0, guests: 0, came: 0 });
 const memSort = l => {
-  const k = mem.get(MSORT), key = k === 'cancel' ? (mem.get(MCAN) ? 'sameDay' : 'cancels') : 'joined', d = mem.get(MJOIN) ? -1 : 1, c = new Map(l.map(m => [m, cnt(m)[key]])), at = m => m.joinedAt || '9';
+  const k = mem.get(MSORT), key = k === 'cancel' ? (mcan() ? MCKEY[mcan()] : 'cancels') : k === 'guest' ? 'guests' : 'joined', d = mem.get(MJOIN) ? -1 : 1, c = new Map(l.map(m => [m, cnt(m)[key] || 0])), at = m => m.joinedAt || '9';
   return l.slice().sort((a, b) => (k === 'name' ? 0 : k === 'join' ? (at(a) < at(b) ? -d : at(a) > at(b) ? d : 0) : c.get(b) - c.get(a)) || byName(a, b));
 };
 const sortSeg = l => {
   const k = mem.get(MSORT) || '', now = today().slice(0, 4), ys = [...new Set([now].concat(l.flatMap(m => Object.keys(m.years || {}))))].sort().reverse(), two = (key, a) => `<div class="seg mst" role="group">${a.map(([v, t]) => `<button aria-selected="${(mem.get(key) || '') === v}" data-a="mSort" data-s="${key}" data-k="${v}">${t}</button>`).join('')}</div>`;
-  return `<div class="srt"><b class="lbl">並び順</b><div class="two" role="group" aria-label="並び順">${[['', '参加が多い'], ['cancel', 'キャンセルが多い'], ['join', '入った順'], ['name', '名前順']].map(([v, t]) => `<button class="chip" aria-pressed="${k === v}" data-a="mSort" data-s="${MSORT}" data-k="${v}">${t}</button>`).join('')}</div>${k === 'cancel' ? two(MCAN, [['', 'キャンセル全部'], ['day', '当日だけ']]) : k === 'join' ? two(MJOIN, [['', '早く入った順'], ['new', '新しい順']]) : ''}<b class="lbl">回数</b><div class="yrs" role="group" aria-label="回数の期間">${ys.map(y => [y, `${y}年`]).concat([['all', '累計']]).map(([v, t]) => `<button class="chip" aria-pressed="${mYear() === v}" data-a="mYear" data-k="${v}">${t}</button>`).join('')}</div></div>`;
+  return `<div class="srt"><b class="lbl">並び順</b><div class="two" role="group" aria-label="並び順">${[['', '参加が多い'], ['cancel', 'キャンセルが多い'], ['guest', 'ゲスト申請が多い'], ['join', '入った順'], ['name', '名前順']].map(([v, t]) => `<button class="chip" aria-pressed="${k === v}" data-a="mSort" data-s="${MSORT}" data-k="${v}">${t}</button>`).join('')}</div>${k === 'cancel' ? two(MCAN, [['', '全部'], ['day', '当日だけ']].concat(S.tab === 'staff' ? [] : [['after', '満員のあと']])) : k === 'join' ? two(MJOIN, [['', '早く入った順'], ['new', '新しい順']]) : ''}<b class="lbl">回数</b><div class="yrs" role="group" aria-label="回数の期間">${ys.map(y => [y, `${y}年`]).concat([['all', '累計']]).map(([v, t]) => `<button class="chip" aria-pressed="${mYear() === v}" data-a="mYear" data-k="${v}">${t}</button>`).join('')}</div></div>`;
 };
 /** 名簿の2行目。いま選んでいる並び順の数を、太く出す */
-const memLine = m => { const c = cnt(m), k = mem.get(MSORT) || '', b = (on, t) => (on ? `<b class="k_">${t}</b>` : t), day = k === 'cancel' && mem.get(MCAN); return `${k === 'join' && m.joinedAt ? `<b class="k_">${dy(m.joinedAt)} 入会</b><br>` : ''}${b(k === '', `参加${c.joined}回`)}　${b(k === 'cancel' && !day, `キャンセル${c.cancels}回`)}${c.sameDay || day ? `<span class="nw_">(${b(day, `当日${c.sameDay}回`)})</span>` : ''}`; };
+const memLine = m => { const c = cnt(m), k = mem.get(MSORT) || '', b = (on, t) => (on ? `<b class="k_">${t}</b>` : t), sub = k === 'cancel' && mcan(), day = sub === 'day'; return `${sub === 'after' ? `<b class="k_">満員のあとにキャンセル ${c.after || 0}回</b>${c.after ? `<br>${c.afterIn ? `そのうち${c.afterIn}回は、席が埋まりました` : '席は、埋まりませんでした'}` : ''}<br>` : ''}${k === 'guest' ? `<b class="k_">ゲスト申請${c.guests || 0}人</b><span class="nw_">(来た人${c.came || 0}人)</span><br>` : ''}${k === 'join' && m.joinedAt ? `<b class="k_">${dy(m.joinedAt)} 入会</b><br>` : ''}${b(k === '', `参加${c.joined}回`)}　${b(k === 'cancel' && !sub, `キャンセル${c.cancels}回`)}${c.sameDay || day ? `<span class="nw_">(${b(day, `当日${c.sameDay}回`)})</span>` : ''}`; };
 const dy = t => `${t.slice(0, 4)}年${+t.slice(5, 7)}月${+t.slice(8, 10)}日`;
-const roleTag = m => (m.dev ? ' <span class="tag">開発者</span>' : m.admin ? ' <span class="tag">管理者</span>' : m.staff ? ' <span class="tag">運営スタッフ</span>' : '');
+const roleTag = m => (m.leader ? ' <span class="tag">代表</span>' : '') + (m.dev ? ' <span class="tag">開発者</span>' : m.admin ? ' <span class="tag">管理者</span>' : m.staff ? ' <span class="tag">運営スタッフ</span>' : '');
 function membersHtml() {
   const d = S.st.members; if (!d) return loading;
   return `<h2 style="font-size:18px">利用中 <span class="num">${d.list.length}</span>人</h2>${sortSeg(d.list)}${memSort(d.list).map(m => `<div class="plan mv">${avatar(m, 1)}<span><b>${esc(m.name)}${roleTag(m)}</b><span class="sub">${memLine(m)}</span></span></div>`).join('')}<p class="note">回数は、ほかの人に話さないでください。</p>`;
@@ -325,6 +329,7 @@ function viewHelp() {
     ${S.guestMax ? q('ゲストの申請に答える', ['「管理」→「練習」→<b>「ゲストの申請一覧」</b>を開きます。上のベルの「申請を見る」からも開けます。', '「承認する」か「承認しない」を押すと、申請した人に結果が届きます。', '終わった申請も、90日前まで下に残ります。']) : ''}
     ${q('運営スタッフを決める', ['「管理」→「メンバー」→ その人 →<b>「運営スタッフにする」</b>を押します。', '受付と、メンバーの一覧(名前と回数)、キャンセル一覧(理由と回数)を使えるようになります。メールアドレスは見えません。', 'ゲスト申請やキャンセルのお知らせは、運営スタッフには届きません。', '練習の作成、承認、「来なかった」の記録は、管理者だけができます。'])}
     ${q('キャンセルが出たとき', ['次の人への案内は、アプリが自動でします。', 'お知らせは、上のベルの印からいつでも見返せます。送ったメールとLINEもそこで見られます。', '急ぐときは、赤い帯を押して「連絡する」からLINEを送ってください。', '電話などで返事をもらったら、「代わりに参加」「代わりに断る」を押します。'])}
+    ${q('記録と統計を見る', ['「管理」→「練習」→<b>「記録と統計」</b>を押します。見えるのは、管理者だけです。', '<b>記録</b>: 今までの練習が全部並びます。学校や人で選べます。押すと、参加した人、満員までの時間、キャンセル待ち、お金などが出ます。', '<b>統計</b>: 練習、学校と区、中止、メンバー、お金を、年ごとか累計で見られます。中止の練習は、平均や埋まり具合には入れていません。', '<b>ヒント</b>: 記録がたまると、気づいたことが言葉で出ます。', '<b>覚え書き</b>: サークルの代表だけが書けます。代表は「管理」→「メンバー」→ その人 →「サークルの代表にする」で決めます(管理者の中から1人)。'])}
     ${q('運営の人と、預かったお金を見る', ['「管理」→「練習」→<b>「運営と、預かったお金の記録」</b>で、月ごとに見られます。', '運営の人は、練習を開いて「運営の人を選ぶ」で決めます。終わったあとでも直せます。', '金額は、受付で「現金」を押した分です。'])}
     ${q('中止にする時間を変える', ['作るときに、「前の日」「当日」「中止にしない」から選べます。', '1件だけ変えるときは、一覧の「直す」か、作ったあとの「練習内容を編集」で日時を入れます。', '中止のお知らせをメールやLINEで送るかは、「管理」→「設定」→「メンバーへのお知らせ」で選べます。'])}
     ${q('人数が足りなくても開催する・中止にする', ['「練習」でその練習を開き、下の「管理者の操作」を使います。', '「人数に関わらず開催する」を押すと、自動で中止になりません。'])}
@@ -364,7 +369,7 @@ function viewMe() {
   const waits = (S.practices || []).filter(p => live(p) && (p.my === 'waiting' || p.my === 'offered'));
   const gs = d.guests || [], gr = g => `<li class="gm"><div><b class="gn">${esc(g.name)}さん</b>${guestTag(g.state)}<button class="hl" ${g.practiceId ? `data-a="detail" data-id="${g.practiceId}"` : 'disabled'}><span><span>${esc(g.venue)}</span><span>${mdw(g.date)} ${esc(g.time)}</span></span>${g.practiceId ? icon('right') : ''}</button>${g.on ? `<button class="lt sm" data-a="askGuestOff" data-g="${g.id}" data-n="${esc(g.name)}" data-id="${g.practiceId}">取り消す</button>` : ''}</div></li>`;
   const now = gs.filter(g => g.on).sort((a, b) => (a.date < b.date ? -1 : 1)), old = gs.filter(g => !g.on);
-  return `<header class="head"><h1>マイページ</h1></header><div class="me">${avatar(S.me)}<div><b>${esc(S.me.name)}</b><span class="sub">LINE: ${esc(S.me.lineName)}</span><div class="tags" style="margin-top:6px">${tag('confirmed', MSTAT[S.me.status], 'check')}${S.me.dev ? tag('', '開発者') : S.me.admin ? tag('', '管理者') : S.me.staff ? tag('', '運営スタッフ') : ''}</div></div></div>
+  return `<header class="head"><h1>マイページ</h1></header><div class="me">${avatar(S.me)}<div><b>${esc(S.me.name)}</b><span class="sub">LINE: ${esc(S.me.lineName)}</span><div class="tags" style="margin-top:6px">${tag('confirmed', MSTAT[S.me.status], 'check')}${S.me.leader ? tag('', '代表') : ''}${S.me.dev ? tag('', '開発者') : S.me.admin ? tag('', '管理者') : S.me.staff ? tag('', '運営スタッフ') : ''}</div></div></div>
     ${d.rule.limited ? `<div class="sec"><p class="note" style="margin:0">${RULE(d.rule)}</p></div>` : ''}
     ${waits.length ? `<section class="sec"><h2>キャンセル待ちの練習</h2>${waits.map(p => `<div class="wtc">${planHtml(p)}<p class="sub">${p.my === 'offered' ? '席が空きました。「練習」で返事をしてください。' : stopText(p)}</p>${p.my === 'offered' ? '' : `<div class="two"><button class="btn line s" data-a="waitStop" data-id="${p.id}">時間を決める</button><button class="btn line s" data-a="askCancel" data-id="${p.id}">待ちをやめる</button></div>`}</div>`).join('')}</section>` : ''}
     <section class="sec"><h2>これからの参加予定</h2>${more(coming, line, '参加予定の練習はありません。')}</section>
@@ -969,7 +974,7 @@ function drawGuests() {
 function aPractices(d) {
   const gs = d.guests.map(guestCard).join('');
   const os = d.inbox.offers.map(offerTodo).join('');
-  return `${os || gs ? `<div class="offers">${os}${gs}</div>` : ''}<div class="stack" style="margin-top:0"><button class="btn xl" data-a="bulk">${icon('plus')}練習を作成</button><button class="btn line" data-a="mOpen">${icon('share')}予定をLINEで送る</button><button class="btn line" data-a="hostLog">運営と、預かったお金の記録</button><button class="btn line" data-a="guestList">ゲストの申請一覧${d.guests.length ? `<span class="n">${d.guests.length}</span>` : ''}</button><button class="btn line" data-a="delOpen">練習をまとめて削除</button></div>
+  return `${os || gs ? `<div class="offers">${os}${gs}</div>` : ''}<div class="stack" style="margin-top:0"><button class="btn xl" data-a="bulk">${icon('plus')}練習を作成</button><button class="btn line" data-a="mOpen">${icon('share')}予定をLINEで送る</button><button class="btn line" data-a="stats">${icon('cal')}記録と統計</button><button class="btn line" data-a="hostLog">運営と、預かったお金の記録</button><button class="btn line" data-a="guestList">ゲストの申請一覧${d.guests.length ? `<span class="n">${d.guests.length}</span>` : ''}</button><button class="btn line" data-a="delOpen">練習をまとめて削除</button></div>
     <p class="note">編集や中止、参加者の変更は、下のメニューの<b>「練習」</b>から、その練習を開いてください。終わった練習は、カレンダーの日にちを押すと開きます。</p>`;
 }
 /** 承認待ちの人。ゲストの申請と同じ黄色い枠で、その場で答えられるように出す */
@@ -991,7 +996,7 @@ function venueList() {
 }
 function aVenues(d) {
   const use = venueUse();
-  return `<div class="bar2"><h2>登録済みの会場</h2><button class="btn s" data-a="editVenue">${icon('plus')}会場を追加</button></div>${d.venues.length ? `<p class="sub">よく使う学校から順に、自動で並びます。</p>` + venueList().map(v => `<div class="vr"><button class="plan" style="grid-template-columns:1fr" data-a="editVenue" data-id="${v.id}"><span><b class="pl">${esc(place(v))}</b><span class="sub">定員 ${v.capacity}人　${use[v.id] ? `練習 ${use[v.id].n}回` : 'まだ使っていません'}${v.noParking ? '<br>駐車場なし' : ''}${v.address && v.address !== v.school ? '<br>' + esc(v.address) : ''}</span></span></button></div>`).join('') : empty('pin', '会場を登録すると、練習を作るときに選ぶだけで済みます。')}`;
+  return `<div class="bar2"><h2>登録済みの会場</h2><button class="btn s" data-a="editVenue">${icon('plus')}会場を追加</button></div>${d.venues.length ? `<p class="sub">よく使う学校から順に、自動で並びます。</p>` + venueList().map(v => `<div class="vr"><button class="plan" style="grid-template-columns:1fr" data-a="editVenue" data-id="${v.id}"><span><b class="pl">${esc(place(v))}</b><span class="sub">${v.ward ? `${esc(v.ward)}　` : ''}定員 ${v.capacity}人　${use[v.id] ? `練習 ${use[v.id].n}回` : 'まだ使っていません'}${v.noParking ? '<br>駐車場なし' : ''}${v.address && v.address !== v.school ? '<br>' + esc(v.address) : ''}</span></span></button></div>`).join('') : empty('pin', '会場を登録すると、練習を作るときに選ぶだけで済みます。')}`;
 }
 
 /** お知らせの種類。並びは gas/08_Notify.gs の NOTICE_KINDS と同じ */
@@ -1239,7 +1244,7 @@ function sheetDetail(p) {
     ${p.queue.length ? `<h3 class="h">キャンセル待ち <span class="num">${p.queue.length}</span></h3>${names(p.queue, 1)}` : ''}`}
     <details class="rec hsd" data-id="${p.id}"><summary>履歴<small>参加とキャンセル</small></summary><div id="hist" data-id="${p.id}"></div></details>
     ${S.me.staff && p.left.length ? `<h3 class="h">キャンセルした人 <span class="num">${p.left.length}</span></h3><p class="sub">管理者と運営スタッフだけに見えます。</p>${p.left.map(x => `<div class="cl">${avatar(x, 1)}<div><b>${esc(x.name)}</b>${x.guest ? tag('', 'ゲスト') : ''}${x.sameDay ? tag('cancelled', '当日') : ''}<p>${x.reason ? esc(x.reason) : '<span class="sub">理由は答えていません</span>'}</p></div></div>`).join('')}` : ''}
-    ${memo(p)}<h3 class="h" id="map">地図</h3>${p.address && p.address !== p.school ? `<p class="sub">${esc(p.address)}</p>` : ''}${mapBox(p)}${live(p) ? `<div class="stack">${share('この練習をLINEで送る', `${head(p)}\n${p.room ? `あと${p.capacity - p.count - p.offered}人参加できます` : 'キャンセル待ちを受け付けています'}`)}</div>` : ''}${S.me.admin ? admBox(p) : ''}`,
+    ${memo(p)}<h3 class="h" id="map">地図${p.ward ? `<small>${esc(p.ward)}</small>` : ''}</h3>${p.address && p.address !== p.school ? `<p class="sub">${esc(p.address)}</p>` : ''}${mapBox(p)}${live(p) ? `<div class="stack">${share('この練習をLINEで送る', `${head(p)}\n${p.room ? `あと${p.capacity - p.count - p.offered}人参加できます` : 'キャンセル待ちを受け付けています'}`)}</div>` : ''}${S.me.admin ? admBox(p) : ''}`,
   { h: `<button class="ttl" data-a="toMap" aria-label="${esc(place(p))} 地図を見る">${esc(place(p))}${icon('pin')}</button>`, foot: actionBtn(p) });
   if (desk(p)) loadDesk();
   $('.hsd').ontoggle = e => { if (e.target.open) { $('#hist').innerHTML = histHtml(p.id); histLoad(p.id); } }; // 最初は閉じておき、開いたときに読み込む
@@ -1300,17 +1305,17 @@ function askDelete(ids, back) {
 }
 function sheetVenue(id) {
   const v = id ? S.admin.venues.find(x => x.id === id) : {};
-  openSheet(id ? '会場を編集' : '会場を追加', `<form data-f="venue" data-id="${id || ''}">${fld('学校名', 'school', 'text', v.school, 'required maxlength="60"')}${fld('定員', 'capacity', 'number', v.capacity || S.admin.settings.defaultCapacity, 'required min="1" max="200" inputmode="numeric"', '練習を作るとき、この人数が入ります')}${fld('住所', 'address', 'text', v.address === v.school ? '' : v.address, 'maxlength="200"', '空欄なら学校名で地図を出します')}${fld('カレンダーに出す短い名前', 'short', 'text', v.short, `maxlength="6" placeholder="${esc(v.auto || '例: 発寒小')}"`, '空欄なら自動で短くします')}<label class="chk"><input id="f-noParking" type="checkbox" name="noParking" ${v.noParking ? 'checked' : ''}>駐車場なし</label><p class="err" role="alert"></p><div class="stack"><button class="btn">${id ? '変更を保存' : '会場を登録'}</button>${id ? `<button type="button" class="btn lbad" data-a="askArchive" data-id="${id}">一覧から外す</button>` : ''}</div></form>`);
+  openSheet(id ? '会場を編集' : '会場を追加', `<form data-f="venue" data-id="${id || ''}">${fld('学校名', 'school', 'text', v.school, 'required maxlength="60"')}${fld('定員', 'capacity', 'number', v.capacity || S.admin.settings.defaultCapacity, 'required min="1" max="200" inputmode="numeric"', '練習を作るとき、この人数が入ります')}${fld('住所', 'address', 'text', v.address === v.school ? '' : v.address, 'maxlength="200"', '空欄なら学校名で地図を出します')}${fld('区', 'ward', 'text', v.ward, 'maxlength="8" placeholder="例: 西区"', '空欄なら、住所から自動で入れます')}${fld('カレンダーに出す短い名前', 'short', 'text', v.short, `maxlength="6" placeholder="${esc(v.auto || '例: 発寒小')}"`, '空欄なら自動で短くします')}<label class="chk"><input id="f-noParking" type="checkbox" name="noParking" ${v.noParking ? 'checked' : ''}>駐車場なし</label><p class="err" role="alert"></p><div class="stack"><button class="btn">${id ? '変更を保存' : '会場を登録'}</button>${id ? `<button type="button" class="btn lbad" data-a="askArchive" data-id="${id}">一覧から外す</button>` : ''}</div></form>`);
 }
 function sheetMember(id) {
   const m = S.admin.members.find(x => x.id === id), b = (op, l, c) => `<button class="btn ${c}" data-a="askMember" data-id="${id}" data-op="${op}">${l}</button>`;
-  openSheet(m.name, `<div class="me" style="padding:0 0 16px">${avatar(m)}<div><div class="tags">${tag(m.status === 'active' ? 'confirmed' : m.status === 'suspended' ? 'cancelled' : m.status === 'left' ? 'off' : 'waiting', MSTAT[m.status])}${m.dev ? tag('', '開発者') : m.admin ? tag('', '管理者') : m.staff ? tag('', '運営スタッフ') : ''}</div><span class="sub">LINE: ${esc(m.lineName)}${m.email ? `<br>${esc(m.email)}` : ''}<br>${m.joinedAt ? `${dy(m.joinedAt)} 入会` : `${dt(m.appliedAt)} 申請`}</span></div></div>
+  openSheet(m.name, `<div class="me" style="padding:0 0 16px">${avatar(m)}<div><div class="tags">${tag(m.status === 'active' ? 'confirmed' : m.status === 'suspended' ? 'cancelled' : m.status === 'left' ? 'off' : 'waiting', MSTAT[m.status])}${m.leader ? tag('', '代表') : ''}${m.dev ? tag('', '開発者') : m.admin ? tag('', '管理者') : m.staff ? tag('', '運営スタッフ') : ''}</div><span class="sub">LINE: ${esc(m.lineName)}${m.email ? `<br>${esc(m.email)}` : ''}<br>${m.joinedAt ? `${dy(m.joinedAt)} 入会` : `${dt(m.appliedAt)} 申請`}</span></div></div>
     ${m.message ? `<p class="note">${esc(m.message)}</p>` : ''}${m.reason ? `<p class="note bad">理由: ${esc(m.reason)}</p>` : ''}
     ${m.returning ? '<p class="note">以前に利用していた人です。前の記録を引き継いでいます。</p>' : ''}${m.rule.limited ? `<p class="note warn"><b>当日参加のみ</b>(${m.rule.manual ? '管理者が設定' : `当日キャンセル${m.rule.recent}回`})<br>${md(m.rule.until)}に自動で戻ります。</p>` : ''}
-    ${m.years && Object.keys(m.years).length ? `<h3 class="h">年ごとの回数</h3><table class="yt"><tr><th></th><th>参加</th><th>キャンセル</th><th>うち当日</th></tr>${Object.keys(m.years).sort().reverse().map(y => [`${y}年`, m.years[y]]).concat([['累計', sumCnt(m.years)]]).map(([t, c]) => `<tr><th>${t}</th><td>${c.joined}</td><td>${c.cancels}</td><td>${c.sameDay}</td></tr>`).join('')}</table>` : ''}
+    ${m.years && Object.keys(m.years).length ? `<h3 class="h">年ごとの回数</h3><table class="yt"><tr><th></th><th>参加</th><th>キャンセル</th><th>当日</th><th>ゲスト</th></tr>${Object.keys(m.years).sort().reverse().map(y => [`${y}年`, m.years[y]]).concat([['累計', sumCnt(m.years)]]).map(([t, c]) => `<tr><th>${t}</th><td>${c.joined}</td><td>${c.cancels}</td><td>${c.sameDay}</td><td>${c.guests || 0}</td></tr>`).join('')}</table>` : ''}
     ${m.status === 'pending' && !m.returning ? '' : `<div id="mrec">${loading}</div>`}
     <div class="stack">${{ pending: b('approve', '承認する', '') + b('reject', '承認しない', 'lbad'), rejected: b('approve', '承認する', ''), suspended: b('restore', '利用停止を解除', ''),
-      active: `<button class="btn line" data-a="askLimit" data-id="${id}">${m.rule.limited ? '当日参加のみを解除' : '当日参加のみにする'}</button>${m.admin ? '' : `<button class="btn line" data-a="askStaff" data-id="${id}">${m.staff ? '運営スタッフから外す' : '運営スタッフにする'}</button>`}${m.dev ? '<p class="note"><b>このアプリの開発者です。</b><br>管理者から外すこと、利用の停止、退会はできません。</p>' : `<button class="btn line" data-a="askAdmin" data-id="${id}">${m.admin ? '管理者から外す' : '管理者にする'}</button>`}${m.admin ? '' : b('suspend', '利用を停止', 'lbad') + `<button class="btn lbad" data-a="askLeave" data-id="${id}">退会にする</button>`}`, left: '' }[m.status]}</div>`);
+      active: `<button class="btn line" data-a="askLimit" data-id="${id}">${m.rule.limited ? '当日参加のみを解除' : '当日参加のみにする'}</button>${m.admin ? '' : `<button class="btn line" data-a="askStaff" data-id="${id}">${m.staff ? '運営スタッフから外す' : '運営スタッフにする'}</button>`}${m.admin ? `<button class="btn line" data-a="askLeader" data-id="${id}">${m.leader ? 'サークルの代表から外す' : 'サークルの代表にする'}</button>` : ''}${m.dev ? '<p class="note"><b>このアプリの開発者です。</b><br>管理者から外すこと、利用の停止、退会はできません。</p>' : `<button class="btn line" data-a="askAdmin" data-id="${id}">${m.admin ? '管理者から外す' : '管理者にする'}</button>`}${m.admin ? '' : b('suspend', '利用を停止', 'lbad') + `<button class="btn lbad" data-a="askLeave" data-id="${id}">退会にする</button>`}`, left: '' }[m.status]}</div>`);
   if (m.status !== 'pending' || m.returning) call('admin.detail', { memberId: id }).then(drawRec, e => { if ($('#mrec')) $('#mrec').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; });
 }
 /** 直近の回数を上に、その下に月ごとの一覧 */
@@ -1319,6 +1324,110 @@ function drawRec(d) {
   const period = d.days % 30 ? `${d.days}日` : `${d.days / 30}か月`, months = [...new Set(d.list.map(x => x.date.slice(0, 7)))];
   box.innerHTML = `<h3 class="h">参加の記録</h3><p class="sub">最近${period}</p><dl class="cnt"><div><dt>参加</dt><dd class="num">${d.joined}</dd></div><div class="${d.sameDay ? 'hot' : ''}"><dt>当日<br>キャンセル</dt><dd class="num">${d.sameDay}</dd></div><div class="${d.noshow ? 'hot' : ''}"><dt>来なかった</dt><dd class="num">${d.noshow}</dd></div></dl>
     ${months.map(k => `<h4>${+k.slice(0, 4)}年${+k.slice(5)}月</h4>${d.list.filter(x => x.date.startsWith(k)).map(x => `<div class="man"><span><b>${mdw(x.date)}</b> <span class="sub">${esc(x.title)}</span>${x.reason ? `<br><span class="sub">${esc(x.reason)}</span>` : ''}</span><span class="ops">${x.type === 'same_day' && !x.excused ? tag('cancelled', '当日キャンセル') : x.type === 'noshow' ? tag('cancelled', '来なかった') : x.type === 'joined' ? tag('held', '参加') : `<span class="sub">${CTYPE[x.type]}</span>`}</span>${x.type === 'same_day' ? `<button class="lt sm" data-a="excuse" data-c="${x.cancelId}" data-on="${x.excused ? '' : 1}">${x.excused ? '数えていません。数えるように戻す' : '急病などのため、回数に数えない'}</button>` : ''}</div>`).join('')}`).join('') || '<p class="sub">まだ記録はありません。</p>'}`;
+}
+
+/** 手動で中止にする理由。Google側の OFF_KINDS とそろえる */
+const OFFK = { lack: '人数不足', gym: '体育館の都合', weather: '天気', staff: '代表・運営の都合', other: 'その他' };
+/* ---------- 記録と統計(管理者だけ) ---------- */
+/* S.sr = { d: Googleから届いた記録, tab, sub, year, v: 会場, who: 人, id: 開いている練習 }。集計とヒントは、ここで作る */
+const srAvg = l => (l.length ? l.reduce((a, x) => a + x, 0) / l.length : 0), srN = x => (Math.round(x * 10) / 10).toLocaleString(), srPct = l => Math.round(srAvg(l.map(p => Math.min(1, p.n / p.cap))) * 100), srYen = n => `${n.toLocaleString()}円`;
+const srMin = m => (m < 60 ? `${m}分` : m < 1440 ? `${Math.round(m / 60)}時間` : `${Math.floor(m / 1440)}日${Math.round(m % 1440 / 60) ? `と${Math.round(m % 1440 / 60)}時間` : ''}`);
+const srIn = d => S.sr.year === 'all' || d.startsWith(S.sr.year);
+const srBy = (l, f) => { const m = new Map(); l.forEach(x => { const k = f(x); if (k !== '' && k !== undefined) m.set(k, (m.get(k) || []).concat([x])); }); return [...m]; };
+const srTiles = l => `<dl class="cnt">${l.map(([t, n, u]) => `<div><dt>${t}</dt><dd class="num">${n}<small>${u}</small></dd></div>`).join('')}</dl>`;
+/** 横の棒。max を渡さなければ、いちばん大きいものを端まで伸ばす */
+const srBars = (l, u, max) => { const m = max || Math.max(...l.map(x => x[1]), 1); return l.length ? l.map(([n, v, note]) => `<div class="hbr"><span>${esc(n)}</span><i><u style="width:${v / m * 100}%"></u></i><b class="num">${typeof v === 'number' ? srN(v) : v}${u}</b>${note ? `<small>${note}</small>` : ''}</div>`).join('') : '<p class="sub">まだありません。</p>'; };
+/** 月ごとの棒。累計のときは、年ごとにする。f は、その月(年)の行から数を出す */
+function srCols(rows, at, f) {
+  const all = S.sr.year === 'all', ks = all ? [...new Set(rows.map(r => at(r).slice(0, 4)))].sort() : Array.from({ length: 12 }, (_, i) => `${S.sr.year}-${String(i + 1).padStart(2, '0')}`), v = ks.map(k => f(rows.filter(r => at(r).startsWith(k)))), m = Math.max(...v, 0);
+  return m ? `<div class="vbr">${v.map((x, i) => `<div><b class="num">${x ? srN(x) : ''}</b><i style="height:${x / m * 100}px"></i><span>${all ? ks[i] : i + 1}</span></div>`).join('')}</div><p class="sub vbu">${all ? '年' : '月'}</p>` : '<p class="sub">まだありません。</p>';
+}
+const srFew = n => (n < 5 ? `<span class="due">まだ${n}回だけ</span>` : `${n}回`);
+function srGroup(l) {
+  const on = l.filter(p => !p.off), off = l.filter(p => p.off), full = on.filter(p => p.full !== null), w = on.filter(p => p.wait);
+  return { on, off, full, w, pct: srPct(on), fullTxt: !on.length ? '-' : full.length ? `平均 ${srMin(Math.round(srAvg(full.map(p => p.full))))}(満員は${on.length}回のうち${full.length}回)` : 'まだ満員になっていません', after: srAvg(full.map(p => p.after.length)) };
+}
+function srYears() {
+  const r = S.sr, ys = [...new Set([today().slice(0, 4)].concat(r.d.list.map(p => p.date.slice(0, 4))))].sort().reverse();
+  return `<div class="yrs">${ys.map(y => [y, `${y}年`]).concat([['all', '累計']]).map(([v, t]) => `<button class="chip" aria-pressed="${r.year === v}" data-a="srYear" data-k="${v}">${t}</button>`).join('')}</div>`;
+}
+function srRec() {
+  const r = S.sr, d = r.d, vs = srBy(d.list, p => p.vid).map(([k, l]) => [k, l[0].venue]).sort((a, b) => (a[1] < b[1] ? -1 : 1)), ps = d.members.map((m, i) => [i, m]).filter(([i]) => d.list.some(p => p.people.includes(i))).sort((a, b) => byName({ name: a[1].n }, { name: b[1].n }));
+  const l = d.list.filter(p => srIn(p.date) && (!r.v || p.vid === r.v) && (r.who === '' || p.people.includes(+r.who))), on = l.filter(p => !p.off);
+  const sel = (k, t, o) => `<label class="f"><span class="vh">${t}</span><select data-c="sr" data-k="${k}" id="sr-${k}"><option value="">${t}</option>${o.map(([v, n]) => `<option value="${v}" ${String(r[k]) === String(v) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  const end = p => (p.off ? `<b class="due">中止</b><small>${p.kind === 'other' ? '' : p.kind === 'staff' ? '運営の都合' : OFFK[p.kind]}</small>` : `<b class="num">${p.n}/${p.cap}人</b><small>${p.wait ? `待ち${p.wait}人` : ''}</small>`);
+  return `${srYears()}<div class="srs">${sel('v', 'すべての学校', vs)}${sel('who', 'すべての人', ps.map(([i, m]) => [i, m.n]))}</div>
+    <p class="note"><span class="nw_">開いた練習 <b class="num">${on.length}</b>回</span>　<span class="nw_">のべ <b class="num">${on.reduce((a, p) => a + p.n, 0)}</b>人</span>　<span class="nw_">中止 <b class="num">${l.length - on.length}</b>回</span>${r.who !== '' ? `<br>${esc(d.members[+r.who].n)}さんが参加した練習です。` : ''}</p>
+    ${srBy(l, p => p.date.slice(0, 7)).map(([k, x]) => `<h3 class="h">${+k.slice(0, 4)}年${+k.slice(5)}月<small>${x.filter(p => !p.off).length}回${x.some(p => p.off) ? `・中止${x.filter(p => p.off).length}回` : ''}</small></h3>${x.map(p => `<button class="rcd ${p.off ? 'off' : ''}" data-a="srOpen" data-id="${p.id}">${dateBox(p.date)}<span><b>${esc(p.venue)}</b><small>${p.start}〜${p.end}${p.event ? '　大会' : ''}${p.memo ? '<br>覚え書きあり' : ''}</small></span><em>${end(p)}</em></button>`).join('')}`).join('') || empty('cal', 'この中には、まだ記録がありません。')}`;
+}
+function srSta() {
+  const r = S.sr, d = r.d, k = r.sub, l = d.list.filter(p => srIn(p.date)), g = srGroup(l), nav = `<div class="yrs sb_">${[['p', '練習'], ['v', '学校'], ['x', '中止'], ['m', '人'], ['y', 'お金']].map(([v, t]) => `<button class="chip" aria-pressed="${k === v}" data-a="srSub" data-k="${v}">${t}</button>`).join('')}</div>`, H = (t, s) => `<h3 class="h">${t}${s ? `<small>${s}</small>` : ''}</h3>`, wk = f => [1, 2, 3, 4, 5, 6, 0].map(w => f(w)).filter(Boolean);
+  let b;
+  if (k === 'p') b = srTiles([['開いた練習', g.on.length, '回'], ['平均の人数', srN(srAvg(g.on.map(p => p.n))), '人'], ['中止', g.off.length, '回']]) + H('参加した人数', 'のべ') + srCols(g.on, p => p.date, x => x.reduce((a, p) => a + p.n, 0))
+    + H('曜日ごとの埋まり具合', '定員の何%来たか') + srBars(wk(w => { const x = g.on.filter(p => wd(p.date) === w); return x.length && [`${WD[w]}曜日`, srPct(x), `${srFew(x.length)}　平均${srN(srAvg(x.map(p => p.n)))}人`]; }), '%', 100)
+    + H('満員と、そのあと') + `<p>満員になるまで: <b>${g.fullTxt}</b></p><p>満員のあとのキャンセル: <b>${g.full.length ? `1回に平均${srN(g.after)}人` : '-'}</b>${(a => (a.length ? `<br>${a.length}人がキャンセルして、そのうち${a.filter(x => x.filled).length}席は、ほかの人で埋まりました。` : ''))(g.full.flatMap(p => p.after))}</p><p>キャンセル待ちが出た: <b>${g.on.length}回のうち${g.w.length}回</b></p>`;
+  if (k === 'v') {
+    const wards = srBy(g.on, p => p.ward).map(([n, x]) => [n, srPct(x), srFew(x.length)]).sort((a, c) => c[1] - a[1]), no = g.on.filter(p => !p.ward).length;
+    b = H('区ごとの埋まり具合', '定員の何%来たか') + srBars(wards, '%', 100) + (no ? `<p class="sub">区が分からない練習が${no}回あります。「管理」→「会場」で、区を入れると出ます。</p>` : '') + '<p class="sub">曜日や時間でも変わるので、めやすとして見てください。</p>' + H('学校ごと')
+      + (srBy(l, p => p.vid).map(([, x]) => ({ n: x[0].venue, wd_: x[0].ward, ...srGroup(x) })).sort((a, c) => c.pct - a.pct || c.on.length - a.on.length).map(v => `<div class="sqd"><p class="h_"><b>${esc(v.n)}</b>${v.wd_ ? tag('', esc(v.wd_)) : ''}<b class="num">${v.on.length ? `${v.pct}%` : '-'}</b></p><i class="mtr"><u style="width:${v.pct}%"></u></i><p>開いた練習 ${srFew(v.on.length)}${v.off.length ? `　中止 ${v.off.length}回` : ''}<br>満員まで ${v.fullTxt}<br>キャンセル待ち ${v.w.length ? `${v.on.length}回のうち${v.on.filter(p => p.wait).length}回` : 'なし'}${v.full.length ? `<br>満員のあと 平均${srN(v.after)}人がキャンセル` : ''}</p></div>`).join('') || '<p class="sub">まだありません。</p>');
+  }
+  if (k === 'x') {
+    const lack = g.off.filter(p => p.lack), rate = f => srBy(l, f).map(([n, x]) => [n, x.filter(p => p.off).length, `${x.length}回のうち`]).filter(x => x[1]).sort((a, c) => c[1] - a[1]);
+    b = srTiles([['中止', g.off.length, '回'], ['人数不足', lack.length, '回'], ['ほかの理由', g.off.length - lack.length, '回']]) + H('理由ごと') + srBars(Object.entries(OFFK).map(([n, t]) => [t, g.off.filter(p => p.kind === n).length, n === 'lack' && lack.length ? `自動で${lack.filter(p => p.auto).length}回、手動で${lack.filter(p => !p.auto).length}回` : '']).filter(x => x[1]).sort((a, c) => c[1] - a[1]), '回')
+      + H('あと何人で開催できたか', '人数不足の分') + srBars(srBy(lack.filter(p => p.min > p.n), p => p.min - p.n).sort((a, c) => a[0] - c[0]).map(([n, x]) => [`あと${n}人`, x.length]), '回')
+      + H('学校ごと') + srBars(rate(p => p.venue), '回') + H('曜日ごと') + srBars(rate(p => `${WD[wd(p.date)]}曜日`), '回') + H('区ごと') + srBars(rate(p => p.ward), '回');
+  }
+  if (k === 'm') {
+    const c = d.cancels.filter(x => srIn(x.at)), act = srActive();
+    b = srTiles([['今いる人', d.members.filter(m => m.on).length, '人'], ['入った人', d.members.filter(m => srIn(m.joined)).length, '人'], ['退会', d.members.filter(m => m.left && srIn(m.left)).length, '人']]) + H('キャンセルの数') + srCols(c, x => x.at, x => x.length)
+      + H('キャンセルの理由') + srBars(srBy(c, x => x.why).map(([n, x]) => [n, x.length]).sort((a, e) => e[1] - a[1]), '回') + H('最近3か月の参加') + srBars(act.map(([n, x]) => [n, x.length]).filter(x => x[1]), '人') + srAway(act);
+  }
+  if (k === 'y') {
+    const sum = (x, f) => x.reduce((a, p) => a + p[f], 0);
+    b = srTiles([['チケット', sum(g.on, 'ticketN'), '枚'], ['ゲスト', g.on.reduce((a, p) => a + p.guests.length, 0), '人'], ['押し忘れ', sum(g.on, 'unpaid'), '人']]) + `<p class="note">現金の合計 <b class="num">${srYen(sum(g.on, 'cash'))}</b></p>` + H('受け取った現金', '千円') + srCols(g.on, p => p.date, x => sum(x, 'cash') / 1000)
+      + H('学校ごとの現金') + srBars(srBy(g.on, p => p.vid).map(([, x]) => [x[0].venue, sum(x, 'cash')]).filter(x => x[1]).sort((a, c) => c[1] - a[1]), '円') + '<p class="sub">金額は、受付で「現金」を押した分です。「押し忘れ」は、「来た」を押したのに、支払いを押していない人の数です。</p>';
+  }
+  return nav + srYears() + b;
+}
+/** 最近3か月(90日)に、どのくらい来たか。入って3か月たっていない人は「来ていない」に入れない */
+function srActive() {
+  const d = S.sr.d, from = addDays(today(), -90), n = d.members.map(() => 0); d.list.forEach(p => { if (!p.off && p.date >= from) p.people.forEach(i => n[i]++); });
+  const o = { '月に4回以上': [], '月に1〜3回': [], 'ときどき': [], '来ていない': [], '入ったばかり': [] }; d.members.forEach((m, i) => { if (m.on) o[n[i] >= 12 ? '月に4回以上' : n[i] >= 3 ? '月に1〜3回' : n[i] ? 'ときどき' : m.joined > from ? '入ったばかり' : '来ていない'].push(m.n); });
+  return Object.entries(o);
+}
+const addDays = (t, n) => new Date(Date.parse(`${t}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const srAway = act => { const l = act.find(x => x[0] === '来ていない')[1]; return l.length ? `<details class="rec"><summary>3か月来ていない人(${l.length}人)</summary><p>${l.map(n => esc(n) + 'さん').join('、')}</p></details>` : ''; };
+/** 記録から言えることを、言葉で出す。最近1年分で、同じ学校・同じ曜日が5回以上たまったものだけ */
+function srHints() {
+  const d = S.sr.d, l = d.list.filter(p => p.date >= addDays(today(), -365)), on = l.filter(p => !p.off), out = [], add = (t, x) => out.push([t, x]);
+  srBy(l, p => `${p.vid} ${wd(p.date)}`).forEach(([, x]) => {
+    if (x.length < 5) return; const g = srGroup(x), n = `${WD[wd(x[0].date)]}曜日の${esc(x[0].venue)}`, lack = g.off.filter(p => p.lack).length;
+    if (g.on.length >= 5 && g.w.length / g.on.length >= .5) add(`${n}は、席が足りていません`, `${g.on.length}回のうち${g.w.length}回で、キャンセル待ちが出ました。もう1回増やすと、入れる人が増えるかもしれません。`);
+    else if (g.on.length >= 5 && g.pct < 65) add(`${n}は、空きが多めです`, `平均で、定員の${g.pct}%です。定員や時間を変える方法もあります。`);
+    if (lack >= 3 && lack / x.length >= .25) add(`${n}は、人数不足の中止が多いです`, `${x.length}回のうち${lack}回、人数が足りずに中止になりました。`);
+  });
+  srBy(on, p => p.vid).forEach(([, x]) => { const g = srGroup(x); if (g.full.length >= 5 && g.after >= 1) add(`${esc(x[0].venue)}は、満員のあと平均${srN(g.after)}人減ります`, '待ちの番号が早い人は、入れることが多そうです。'); });
+  const a = on.filter(p => p.lead !== null && p.lead >= 10), c = on.filter(p => p.lead !== null && p.lead < 10);
+  if (a.length >= 5 && c.length >= 5) { const x = srPct(a), y = srPct(c); if (Math.abs(x - y) >= 10) add(x > y ? '早めの募集のほうが、集まっています' : '募集が遅めでも、集まっています', `10日以上前から募集した練習は定員の${x}%、それより遅い練習は${y}%でした。`); }
+  const near = l.filter(p => p.lack && p.min - p.n === 1).length; if (near >= 3) add(`「あと1人」で中止が${near}回ありました`, '最低人数か、中止にする時間を見直すと、開けた練習があるかもしれません。');
+  const away = srActive().find(x => x[0] === '来ていない')[1].length, few = on.length < 5;
+  return `<p class="sub">最近1年の記録から分かったことです。どうするか決めるのは、サークルの代表です。</p>${out.map(([t, x]) => `<div class="hnt"><b>${t}</b><p>${x}</p></div>`).join('') || empty('cal', few ? `まだ記録が少ないです(今は${on.length}回)。` : '今のところ、気になる所はありません。')}${away && !few ? `<div class="hnt"><b>3か月来ていない人が、${away}人います</b>${srAway(srActive())}</div>` : ''}<p class="sub">同じ学校・同じ曜日の練習が5回たまると、出るようになります。</p>`;
+}
+function srDraw(top) {
+  const r = S.sr, e = $('#sr'); if (!e || !r.d) return; const sh = $('.sheet'), y = top ? 0 : sh.scrollTop;
+  e.innerHTML = `<div class="seg ah3" style="margin:0 0 12px" role="tablist">${[['rec', '記録'], ['sta', '統計'], ['hint', 'ヒント']].map(([v, l]) => `<button role="tab" aria-selected="${r.tab === v}" data-a="srTab" data-k="${v}">${l}</button>`).join('')}</div>${{ rec: srRec, sta: srSta, hint: srHints }[r.tab]()}`; sh.scrollTop = y;
+}
+/** 1回分の記録 */
+function srOne() {
+  const r = S.sr, d = r.d, p = d.list.find(x => x.id === r.id), kv = (a, b) => (b ? `<div class="kvl"><span>${a}</span><b>${b}</b></div>` : ''), nm = l => l.map(i => esc(d.members[i].n)), old = d.list.filter(x => x.vid === p.vid && x.memo && x.date < p.date).slice(0, 3), af = p.after.filter(x => x.filled).length;
+  openSheet('1回の記録', `<div class="note bf"><b class="pl">${esc(p.venue)}</b><p>${mdw(p.date)}　${p.start}〜${p.end}</p>${p.ward || p.event ? `<p>${p.ward ? esc(p.ward) : ''}${p.event ? '　大会' : ''}</p>` : ''}</div>
+    ${p.off ? `<p class="note bad"><b>中止になりました</b><br>${p.auto ? `人数不足のため、自動で中止になりました。最低${p.min}人のところ、${p.n}人でした。` : p.why ? `理由: ${esc(p.why)}` : '理由は書かれていません。'}</p>` : ''}
+    ${kv(p.off ? '集まっていた人' : '参加', `${p.n}人(定員${p.cap}人)`)}${kv('募集を始めた', p.lead === null ? '' : p.lead ? `${p.lead}日前` : '当日')}${p.off && p.full === null ? '' : kv('満員まで', p.full === null ? '満員になりませんでした' : srMin(p.full))}${kv('キャンセル待ち', p.wait ? `${p.wait}人(${p.waitIn}人が参加)` : 'なし')}${kv('キャンセル', p.cancels ? `${p.cancels}人` : 'なし')}${p.full === null ? '' : kv('満員のあと', p.after.length ? `${p.after.length}人がキャンセル<br>${af ? `${af}席は埋まりました` : '席は埋まりませんでした'}` : 'キャンセルなし')}${p.off ? '' : kv('運営', p.hosts.length ? p.hosts.map(n => esc(n) + 'さん').join('、') : '決まっていませんでした') + kv('預かった分', `現金 ${srYen(p.cash)}(${p.cashN}人)<br>チケット ${p.ticketN}枚`) + (p.unpaid ? kv('押し忘れ', `${p.unpaid}人`) : '')}
+    <h3 class="h">${p.off ? '申し込んでいた人' : '参加した人'}<small>${p.n}人</small></h3><p class="nms">${nm(p.people).concat(p.guests.map(g => `${esc(g)}(ゲスト)`)).map(n => `<span>${n}</span>`).join('') || 'いません'}</p>
+    ${p.after.some(x => x.m >= 0) ? `<details class="rec"><summary>満員のあとにキャンセルした人(${p.after.length}人)</summary><p>${p.after.map(x => `${x.m < 0 ? 'ゲストなど' : nm([x.m])[0] + 'さん'}${x.filled ? '(席は埋まりました)' : ''}`).join('<br>')}</p></details>` : ''}
+    <h3 class="h">覚え書き<small>管理者だけに見えます</small></h3>${d.canMemo ? `<form data-f="memo" data-id="${p.id}"><label class="f"><span class="vh">覚え書き</span><textarea id="sr-memo" name="memo" maxlength="300" placeholder="体育館の寒さ、かぎの返し方、次に直すことなど">${esc(p.memo)}</textarea></label><p class="err" role="alert"></p><button class="btn">覚え書きを保存</button></form>` : `${p.memo ? `<p class="memo">${esc(p.memo)}</p>` : '<p class="sub">まだありません。</p>'}<p class="sub">${d.leader ? `書けるのは、代表の${esc(d.leader)}さんだけです。` : 'まだ代表が決まっていません。「管理」→「メンバー」→ その人 →「サークルの代表にする」で決めると、書けるようになります。'}</p>`}${p.memo && p.memoBy ? `<p class="sub">${esc(p.memoBy)}さん ${dt(p.memoAt)}</p>` : ''}
+    ${old.length ? `<h3 class="h">この学校の、前の覚え書き</h3>${old.map(x => `<div class="hnt"><small>${x.date.slice(0, 4)}年 ${mdw(x.date)}</small><p class="memo">${esc(x.memo)}</p></div>`).join('')}` : ''}
+    ${p.live ? `<div class="stack"><button class="btn line" data-a="detail" data-id="${p.id}">この練習を開く</button></div>` : ''}`, { up: 'srBack', cls: 'sr1', h: `<span class="gh"><button class="bk_" data-a="srBack">${icon('left')}もどる</button><span>1回の記録</span></span>` });
 }
 
 /* ---------- 読み込み ---------- */
@@ -1653,11 +1762,18 @@ const A = {
   },
   askOff() {
     const id = S.pid, p = find(id);
-    ask('この練習を中止にしますか?', brief(p) + `<p class="note bad">参加者${p.count}人、キャンセル待ち${p.waiting}人がいます。中止は元に戻せません。</p>`, '中止にする', 'bad', async () => {
-      const why = val('ask-reason'); const r = await call('admin.callOff', { id, reason: why }); await refreshAdmin();
+    ask('この練習を中止にしますか?', brief(p) + `<p class="note bad">参加者${p.count}人、キャンセル待ち${p.waiting}人がいます。中止は元に戻せません。</p><fieldset class="pick why"><legend>中止の理由<small>メンバーにも見えます</small></legend>${Object.entries(OFFK).map(([k, t]) => `<label><input type="radio" name="offk" id="ofk-${k}" value="${k}"><span>${t}</span></label>`).join('')}</fieldset>`, '中止にする', 'bad', async () => {
+      const kind = ($('[name=offk]:checked') || {}).value; if (!kind) throw new Error('中止の理由を選んでください。'); if (kind === 'other' && !val('ask-reason').trim()) throw new Error('「その他」のときは、くわしい理由を書いてください。'); const r = await call('admin.callOff', { id, kind, reason: val('ask-reason') }), why = r.reason; await refreshAdmin();
       openSheet('中止にしました', `<p>参加予定だった人の、アプリのベルに出しました。${{ 11: 'メールとLINEも、届く人に送りました。', 10: 'メールを登録している人には、メールも送りました。', '01': '公式LINEを友だち追加した人には、LINEも送りました。' }[(S.admin.settings.offMail === 'on' ? '1' : '0') + (S.admin.settings.offLine === 'on' ? '1' : '0')] || '<b>メールとLINEは、送っていません。</b>'}</p><p>みんなに伝わるように、LINEグループでも知らせてください。</p>${(r.missed || []).length ? `<p class="note warn"><b>メールもLINEも届かない人</b><br>${r.missed.map(n => esc(n) + 'さん').join('、')}</p>` : ''}<div class="stack">${share('LINEで中止を知らせる', `${head(p)}\nこの練習は中止になりました。${why ? '\n理由: ' + why : ''}`, '')}<button class="btn line" data-a="close">閉じる</button></div>`);
-    }, { reason: '中止の理由(メンバーに表示)', back: id });
+    }, { reason: 'くわしい理由', back: id });
   },
+  async stats() {
+    S.sr = { tab: 'rec', sub: 'p', year: today().slice(0, 4), v: '', who: '', ...S.sr, d: null }; openSheet('記録と統計', `<div id="sr">${loading}</div>`, { cls: 'tall' });
+    try { const d = await call('admin.stats'); S.sr.d = d; srDraw(true); } catch (e) { if ($('#sr')) $('#sr').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; }
+  },
+  srBack() { openSheet('記録と統計', '<div id="sr"></div>', { cls: 'tall' }); srDraw(true); $('.sheet').scrollTop = S.sr.y || 0; },
+  srTab(b) { S.sr.tab = b.dataset.k; srDraw(true); }, srSub(b) { S.sr.sub = b.dataset.k; srDraw(true); }, srYear(b) { S.sr.year = b.dataset.k; srDraw(); },
+  srOpen(b) { S.sr.y = $('.sheet').scrollTop; S.sr.id = b.dataset.id; srOne(); },
   hostMe(b) { const on = !!b.dataset.on; busy(b, async () => { const r = await call('staff.host', { id: b.dataset.id, on }); put(r); sheetDetail(find(r.id)); toast(on ? '当日の運営になりました' : '運営をやめました'); }); },
   /** 管理者が運営の人を選ぶ。終わった練習も直せる */
   async hostPick(b) {
@@ -1820,6 +1936,10 @@ const A = {
       suspend: ['利用を停止しますか?', 'アプリを使えなくなります。まず「当日参加のみ」にする方法もあります。今後の参加予定とキャンセル待ちは取り消され、空いた席は待っている人に案内します。', '利用を停止', 'bad', '利用を停止しました'], restore: ['利用停止を解除しますか?', '再び練習に申し込めるようになります。以前の参加予定は戻りません。', '解除する', '', '利用停止を解除しました'] }[op];
     ask(T[0], `<p class="note"><b>${esc(m.name)}</b><br>${T[1]}</p>`, T[2], T[3], async () => { await call('admin.member', { memberId: id, op, reason: val('ask-reason') }); await refreshAdmin(); closeSheet(); toast(T[4]); }, op === 'suspend' ? { reason: '理由(本人に表示)' } : {});
   },
+  askLeader(b) {
+    const m = S.admin.members.find(x => x.id === b.dataset.id), old = S.admin.members.find(x => x.leader && x !== m);
+    ask(m.leader ? '代表から外しますか?' : 'サークルの代表にしますか?', `<p class="note"><b>${esc(m.name)}</b><br>${m.leader ? '代表がいない間は、だれも覚え書きを書けません。' : `練習の記録に「覚え書き」を書けるようになります。${old ? `<br>今の代表の${esc(old.name)}さんは、代表ではなくなります。` : ''}`}</p>`, m.leader ? '代表から外す' : '代表にする', m.leader ? 'bad' : '', async () => { await call('admin.leader', { memberId: m.id, on: !m.leader }); await refreshAdmin(); closeSheet(); toast('変更しました'); });
+  },
   askAdmin(b) {
     const m = S.admin.members.find(x => x.id === b.dataset.id);
     ask(m.admin ? '管理者から外しますか?' : '管理者にしますか?', `<p class="note"><b>${esc(m.name)}</b><br>${m.admin ? '管理画面を使えなくなります。' : '練習・メンバー・会場のすべてを管理できるようになります。'}</p>`, m.admin ? '管理者から外す' : '管理者にする', m.admin ? 'bad' : '', async () => { await call('admin.setAdmin', { memberId: m.id, on: !m.admin }); await refreshAdmin(); closeSheet(); toast('変更しました'); });
@@ -1856,6 +1976,7 @@ const F = {
   async email(d) { const r = await call('email', d); S.page.email = r.email; render(); toast(r.email ? '確認のメールを送りました' : '登録を消しました'); },
   async guest(d, form) { put(await call('guest.apply', { ...d, id: form.dataset.id })); closeSheet(); toast('ゲストを申請しました'); },
   async settings(d, form) { const v = (c, i) => form.querySelectorAll(c)[i].value; await call('admin.settings', { ...d, useCheckin: form.useCheckin.checked ? 'on' : 'off', usePay: form.usePay.checked ? 'on' : 'off', offerLine: form.offerLine.checked ? 'on' : 'off', offMail: form.offMail.checked ? 'on' : 'off', offLine: form.offLine.checked ? 'on' : 'off', ...(form.useAlien ? { useAlien: form.useAlien.checked ? 'on' : 'off', ...Object.fromEntries([['alienNotes', '.an'], ['alienReplyInvite', '.ra'], ['alienReplyNote', '.rb'], ['alienReplyNut', '.rc']].map(([k, c]) => [k, [...form.querySelectorAll(c)].map(x => x.value.replace(/\|/g, '')).join('|')])) } : {}), slots: [...form.querySelectorAll('.sn')].map((x, i) => [x.value.replace(/[,|]/g, ''), v('.ss', i), v('.se', i)].join(',')).join('|') }); await refreshAdmin(); S.st.today = null; toast('設定を保存しました'); },
+  async memo(d, form) { const r = await call('admin.memo', { id: form.dataset.id, memo: d.memo }); Object.assign(S.sr.d.list.find(x => x.id === form.dataset.id), r); srOne(); toast('覚え書きを保存しました'); },
   async hosts(d, form) { const { id, log } = form.dataset, ids = [...form.querySelectorAll('input:checked')].map(x => x.value); if (ids.length > 2) throw new Error('2人まで選べます。'); const r = await call('admin.hosts', { id, ids }); put(r); await refreshAdmin(); if (log) A.hostLog(); else sheetDetail(find(id)); toast('当日の運営を決めました'); },
   async venue(d, form) { await call('admin.saveVenue', { ...d, id: form.dataset.id, noParking: form.elements.noParking.checked }); await refreshAdmin(); closeSheet(); toast('会場を保存しました'); },
 };
@@ -1875,6 +1996,7 @@ document.addEventListener('change', e => {
   if (t.dataset.c === 'alOpen') { const on = t.checked; t.disabled = true; alDo('open', { on }).then(v => { S.al = v; toast(on ? '遊びに来てもらえるようにしました' : '星を公開しないようにしました'); }, x => { t.checked = !on; toast(x.message); }).finally(() => { t.disabled = false; }); return; }
   if (t.dataset.c === 'bven') { $('#f-capacity').value = bulkVenue(t.value).capacity; return; }
   if (t.name === 'stop') { $('#stop-f').hidden = t.value !== 'own'; return; }
+  if (t.dataset.c === 'sr') { S.sr[t.dataset.k] = t.value; srDraw(); return; }
   if (t.dataset.c === 'jm') { t.checked ? S.jm.add(t.value) : S.jm.delete(t.value); return jmCount(); }
   if (t.dataset.c === 'del') { t.checked ? S.del.add(t.value) : S.del.delete(t.value); return delCount(); }
   if (t.dataset.c === 'why') { $('#why-more').hidden = t.value !== 'その他'; return; }
