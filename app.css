@@ -545,3 +545,28 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tyg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 14px}.tyg .btn{width:100%;min-height:50px;font-size:17px}.tyg .btn:disabled{opacity:.45}.shp[aria-pressed=false]{opacity:.62}
 @media(max-width:350px){.mon.abh .seg{width:142px}.mon.abh .seg button{font-size:15px}.ntf .alpg.pgg{padding:8px}}
 .ckl{position:fixed;inset:0;z-index:60;background:#d9f5ec}.ckl iframe{display:block;width:100%;height:100%;border:0}.g_cake{background:#FFE3EC!important}span.gpc{display:block}span.gpc svg{display:block;width:100%;height:100%}
+/* 6.0: 当日の運営・まとめて参加・自分へのお知らせ */
+.hs1{display:flex;align-items:center;gap:12px;font-size:21px;padding:4px 0;overflow-wrap:anywhere}.hst_ .gb{margin-top:10px;width:100%}
+.jmb{width:100%;margin-bottom:20px}
+.jnl{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);line-height:1.5}.jnl input{width:28px;height:28px;accent-color:var(--court)}.jnl small{display:block;font-size:16px;color:var(--sub);overflow-wrap:anywhere}.jnl em{font-style:normal;font-weight:800;color:var(--court);font-size:16px;text-align:right}.jnl em.w_{color:#8A4B00;max-width:5em}
+.jmc{list-style:none;margin:0 0 14px;padding:0}.jmc li{padding:10px 0;border-bottom:1px solid var(--line);line-height:1.55;overflow-wrap:anywhere}
+.mst{margin:0 0 10px}
+.blt{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line);line-height:1.55;color:inherit}.blt svg{width:32px;height:32px}.blt b{display:block;font-size:19px;overflow-wrap:anywhere}.blt small{font-size:16px;color:var(--sub)}.blt.unr{width:calc(100% + 40px);padding-left:20px;padding-right:20px}.blt .snk{width:34px;height:auto}.jnl .num{white-space:nowrap}
+.ah3 button{font-size:16px;padding-left:4px;padding-right:4px}
+.hlg{margin:6px 0}.hlg small{display:block;color:var(--sub);font-size:16px}
+.bk_{display:inline-flex;align-items:center;gap:2px;min-height:48px;padding:0 10px 0 0;font-weight:800;font-size:18px;color:inherit;white-space:nowrap}.bk_ svg{width:24px;height:24px}
+/* 友達の星は、左上の「もどる」だけにする */
+.fsh:has(.bk_)>header .xb{display:none}.fsh .gh>span{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 6.1: 履歴・待ちの時間・設定の見出し */
+.hv{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);line-height:1.5}.hv em{font-style:normal;font-weight:800;font-size:16px;text-align:center;border-radius:8px;padding:4px 0;background:#ECEFED;color:#44564C;white-space:nowrap}.hv em.in{background:#D5EBDD;color:var(--court)}.hv em.up{background:var(--wait-bg);color:var(--wait)}.hv b{display:block;font-size:19px;overflow-wrap:anywhere}.hv small{font-size:16px;color:var(--sub)}
+.pick.stp{grid-template-columns:1fr}.pick.stp legend small{display:block;margin:2px 0 0}
+.wtc{padding:0 0 16px;border-bottom:1px solid var(--line)}.wtc .plan{border-bottom:0}.wtc .sub{margin:0 0 10px}
+.sgh{font-size:17px;margin:28px 0 2px;padding-bottom:6px;color:var(--court);border-bottom:3px solid var(--court)}
+.mst button{font-size:16px;line-height:1.3;padding:6px 2px}
+#oc .btn{margin-top:14px}
+/* 6.2: メンバーの並び順・年ごとの回数 */
+.srt{margin:8px 0 14px}.srt .lbl{display:block;font-size:16px;margin:14px 0 6px;color:var(--sub)}.srt .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.srt .chip{min-height:48px;padding:6px 4px;font-size:17px}.srt .mst{margin:8px 0 0}.srt .mst button{min-height:46px;font-size:17px}.yrs{display:flex;flex-wrap:wrap;gap:8px}.yrs .chip{padding:6px 14px}.k_{font-weight:800;color:var(--ink)}
+.plan .sub .k_{display:inline;font-size:inherit}
+.yt{width:100%;border-collapse:collapse;margin-bottom:16px;font-size:18px}.yt th{font-weight:700;font-size:16px;text-align:left;padding:8px 0}.yt td,.yt tr:first-child th{text-align:right}.yt tr+tr{border-top:1px solid var(--line)}.yt td{font:600 21px var(--num);padding:8px 0}.yt tr:last-child{border-top:2px solid var(--court)}
+.hsd{margin-top:22px}.hsd summary small{font-weight:400;font-size:16px;color:var(--sub);margin-left:10px}
+.plan .sub .nw_,.nw_{display:inline;white-space:nowrap}.srt .two .chip{white-space:nowrap}@media(max-width:350px){.srt .two .chip{font-size:16px}}
